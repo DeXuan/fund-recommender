@@ -262,6 +262,14 @@ export interface AdminUserStatsResponse {
   premium: number;
   svip: number;
   newToday: number;
+  admin_count?: string | number;
+  disabled_count?: string | number;
+  active_7d?: string | number;
+  active_30d?: string | number;
+  new_30d?: string | number;
+  vip_count?: string | number;
+  registrationTrend?: Array<{ date: string; count: string }>;
+  loginTrend?: Array<{ date: string; count: string }>;
 }
 
 export interface AdminNote {
@@ -299,6 +307,21 @@ export interface AlertRule {
   type: string;
   condition: string;
   enabled: boolean;
+  metric: string;
+  operator: string;
+  threshold: number;
+  severity: string;
+}
+
+export interface AlertHistoryItem {
+  id: number;
+  rule_name: string;
+  metric: string;
+  current_value: number | string;
+  threshold: number | string;
+  severity: string;
+  status: string;
+  created_at: string;
 }
 
 export interface ApiStatsResponse {
@@ -492,20 +515,29 @@ export interface SP500AnalysisResponse {
 export interface SystemMetricsResponse {
   timestamp: number;
   qps: number;
-  connections: { active: number };
-  database: { cacheHitRatio: number; activeSlowQueries: number };
+  requestCount: number;
+  uptime: number;
+  connections: { active: number; idle: number; total: number; max: number };
+  database: { size: number; sizeFormatted: string; uptime: number; uptimeFormatted?: string; cacheHitRatio: number; deadlocks: number; activeSlowQueries: number };
+  system: {
+    totalMemory: number; freeMemory: number; usedMemory: number; memoryUsagePercent: string;
+    cpuCount: number; loadAvg: number[]; platform: string; hostname: string;
+  };
+  process: { heapUsed: number; heapTotal: number; rss: number; heapUsedFormatted: string; rssFormatted: string };
 }
 
 export interface AdminLogsResponse {
-  logs: Array<Record<string, unknown>>;
+  logs: AdminLogEntry[];
   total: number;
   totalPages: number;
   page?: number;
+  pageSize?: number;
 }
 
+
 export interface AlertHistoryResponse {
-  history: unknown[];
-  stats: unknown;
+  history: AlertHistoryItem[];
+  stats: { firing_count?: string | number; resolved_count?: string | number; critical_count?: string | number; last_24h?: string | number } | null;
   total?: number;
   page?: number;
   totalPages?: number;
@@ -583,3 +615,220 @@ export interface FundComparePremiumResponse {
 }
 
 export { type Fund, type FundDetail, type MarketIndex, type IndustryAnalysis, type HS300Analysis, type PortfolioSummary, type PortfolioHolding, type User, type RiskProfile, type DCAInput, type DCAOutput };
+
+// ===== Admin 监控（/admin/health-check、/admin/api-stats 等，v1.4.9 实测形状） =====
+
+export interface HealthCheckItem {
+  name: string;
+  status: 'healthy' | 'warning' | 'unhealthy' | 'critical' | 'unknown';
+  detail: string;
+  latency?: number;
+  value?: number;
+}
+
+export interface HealthCheckResponse {
+  status: 'healthy' | 'warning' | 'critical';
+  checks: HealthCheckItem[];
+  totalLatency: number;
+  timestamp: number;
+}
+
+export interface ApiEndpointStat {
+  endpoint: string;
+  method: string;
+  total_requests: number | string;
+  total_errors: number | string;
+  avg_ms: string;
+  max_ms: string;
+  p95_ms: string;
+  live: boolean;
+}
+
+export interface ApiStatsLiveResponse {
+  endpoints: ApiEndpointStat[];
+  trend: Array<{ hour_start: string; requests: string; errors: string; avg_ms: string }>;
+  errorRate?: { total: string; errors: string; error_rate: string };
+}
+
+export interface TableSpaceItem {
+  table_name: string;
+  total_size: string;
+  total_bytes: string;
+  data_size: string;
+  data_bytes: string;
+  index_size: string;
+  index_bytes: string;
+  row_count: string;
+  dead_rows: string;
+  last_vacuum: string | null;
+  last_autovacuum: string | null;
+  last_analyze: string | null;
+}
+
+export interface TableSpaceResponse {
+  tables: TableSpaceItem[];
+}
+
+export interface TableCacheItem {
+  table_name: string;
+  cache_hit_ratio: string;
+  heap_blks_hit: string;
+  heap_blks_read: string;
+}
+
+export interface IndexSizeItem {
+  schemaname: string;
+  table_name: string;
+  index_name: string;
+  index_size: string;
+  index_size_bytes: string;
+}
+
+export interface DbConfigItem {
+  name: string;
+  setting: string;
+  unit: string | null;
+  short_desc: string;
+}
+
+export interface DbDetailsResponse {
+  tableCache: TableCacheItem[];
+  temp: { files: number; bytesFormatted: string };
+  sharedBuffers: string;
+  fullTableScans: FullTableScanItem[];
+  indexSizes: IndexSizeItem[];
+  tableSizes: Array<{ table_name: string; [key: string]: unknown }>;
+  deadlocks: number;
+  longRunningQueries: Array<{ pid: number; duration: string; query: string; state: string }>;
+  config: DbConfigItem[];
+}
+
+export interface DiskInfo {
+  filesystem: string;
+  mount: string;
+  size: string;
+  used: string;
+  avail: string;
+  usePercent: string;
+}
+
+export interface NetworkInterface {
+  name: string;
+  rxFormatted: string;
+  txFormatted: string;
+}
+
+export interface ServerProcess {
+  pid: string;
+  user: string;
+  cpu: number;
+  mem: number;
+  rss: string;
+  command: string;
+}
+
+export interface SystemInfo {
+  hostname: string;
+  platform: string;
+  arch: string;
+  kernel: string;
+  uptime: number;
+  osName: string;
+}
+
+export interface FullTableScanItem {
+  table_name: string;
+  seq_scan: string;
+  idx_scan: string;
+  idx_usage_ratio: string;
+}
+
+export interface ServerResourcesResponse {
+  cpu: { usage: number; cores: number; model: string; loadAvg: number[] };
+  memory: {
+    total: number; used: number; free: number; buffers: number; cached: number; available: number;
+    totalFormatted: string; usedFormatted: string; freeFormatted: string;
+    buffersFormatted: string; cachedFormatted: string;
+    usagePercent: number; swapTotal: number; swapUsed: number;
+    swapTotalFormatted: string; swapUsedFormatted: string;
+  };
+  disks: DiskInfo[];
+  network: { rxFormatted: string; txFormatted: string; interfaces: NetworkInterface[] };
+  tcp: { established: number; timeWait: number };
+  diskIO: { readFormatted: string; writeFormatted: string };
+  openFiles: number;
+  topProcesses: ServerProcess[];
+  system: SystemInfo;
+  osName: string;
+  timestamp?: number;
+}
+
+export interface OnlineUserItem {
+  id: number;
+  username: string;
+  nickname: string;
+  avatar_url: string;
+  role: string;
+  browser: string;
+  os: string;
+  device: string;
+}
+
+export interface OnlineUsersResponse {
+  users: OnlineUserItem[];
+  total: number;
+  sessionStats: { last_5min: string; last_15min: string; last_1hour: string; last_24hour: string };
+}
+
+export interface AuditLogItem {
+  id: number;
+  admin_id: number;
+  admin_username: string;
+  action: string;
+  target_user_id: number;
+  target_username: string;
+  detail: string;
+  ip_address: string;
+  created_at: string;
+}
+
+export interface UserDetailData {
+  user: {
+    id: number;
+    username: string;
+    nickname: string;
+    avatar_url: string;
+    role: string;
+    status: string;
+    created_at: string;
+    last_login_at: string | null;
+    last_login_ip?: string;
+    login_fail_count?: number;
+    subscription_status?: string;
+    subscription_end?: string;
+  };
+  oauthAccounts: Array<{ provider: string }>;
+  portfolio?: { record_count: string; total_cost: string; total_value: string; total_pnl: string; total_invested?: string };
+  watchlistCount?: number;
+  dcaPlans?: { total: string; active: string };
+  riskProfile?: { risk_type: string; risk_level: string; score: number; created_at: string } | null;
+  notes?: Array<{ id: number; admin_username: string; note: string; created_at: string }>;
+}
+
+export interface AdminUserStatsFull {
+  total: string | number;
+  admin_count?: string | number;
+  disabled_count?: string | number;
+  active_7d?: string | number;
+  active_30d?: string | number;
+  new_30d?: string | number;
+  vip_count?: string | number;
+  registrationTrend?: Array<{ date: string; count: string }>;
+  loginTrend?: Array<{ date: string; count: string }>;
+}
+
+export interface AdminLogEntry {
+  timestamp: string;
+  level: string;
+  message: string;
+}

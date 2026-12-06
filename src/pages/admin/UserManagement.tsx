@@ -18,6 +18,7 @@ import { adminApi } from '../../services/api';
 import { useAuth } from '../../contexts/AuthContext';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getEchartsTheme } from '../../utils/echarts-theme';
+import type { AdminUserStatsFull, UserDetailData, AuditLog, OnlineUsersResponse, OnlineUserItem, LoginLog } from '../../types/api';
 
 const { Search } = Input;
 const { Text } = Typography;
@@ -43,43 +44,43 @@ interface UserRecord {
 }
 
 // Stats cards component
-function UserStats({ stats }: { stats: any }) {
+function UserStats({ stats }: { stats: AdminUserStatsFull | null }) {
   if (!stats) return null;
   return (
     <Row gutter={[16, 16]} style={{ marginBottom: 20 }}>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="总用户" value={parseInt(stats.total) || 0} prefix={<TeamOutlined />} />
+          <Statistic title="总用户" value={parseInt(String(stats.total ?? '0')) || 0} prefix={<TeamOutlined />} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="管理员" value={parseInt(stats.admin_count) || 0} prefix={<CrownOutlined />} valueStyle={{ color: 'var(--color-purple)' }} />
+          <Statistic title="管理员" value={parseInt(String(stats.admin_count ?? '0')) || 0} prefix={<CrownOutlined />} valueStyle={{ color: 'var(--color-purple)' }} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="已禁用" value={parseInt(stats.disabled_count) || 0} prefix={<StopOutlined />} valueStyle={{ color: 'var(--danger)' }} />
+          <Statistic title="已禁用" value={parseInt(String(stats.disabled_count ?? '0')) || 0} prefix={<StopOutlined />} valueStyle={{ color: 'var(--danger)' }} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="7日活跃" value={parseInt(stats.active_7d) || 0} prefix={<RiseOutlined />} valueStyle={{ color: 'var(--success)' }} />
+          <Statistic title="7日活跃" value={parseInt(String(stats.active_7d ?? '0')) || 0} prefix={<RiseOutlined />} valueStyle={{ color: 'var(--success)' }} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="30日活跃" value={parseInt(stats.active_30d) || 0} prefix={<CheckCircleOutlined />} valueStyle={{ color: 'var(--primary)' }} />
+          <Statistic title="30日活跃" value={parseInt(String(stats.active_30d ?? '0')) || 0} prefix={<CheckCircleOutlined />} valueStyle={{ color: 'var(--primary)' }} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="本月新增" value={parseInt(stats.new_30d) || 0} prefix={<RiseOutlined />} valueStyle={{ color: 'var(--warning)' }} />
+          <Statistic title="本月新增" value={parseInt(String(stats.new_30d ?? '0')) || 0} prefix={<RiseOutlined />} valueStyle={{ color: 'var(--warning)' }} />
         </Card>
       </Col>
       <Col xs={12} sm={8} md={4}>
         <Card size="small" hoverable>
-          <Statistic title="VIP会员" value={parseInt(stats.vip_count) || 0} prefix={<GiftOutlined />} valueStyle={{ color: 'var(--warning)' }} />
+          <Statistic title="VIP会员" value={parseInt(String(stats.vip_count ?? '0')) || 0} prefix={<GiftOutlined />} valueStyle={{ color: 'var(--warning)' }} />
         </Card>
       </Col>
     </Row>
@@ -87,13 +88,13 @@ function UserStats({ stats }: { stats: any }) {
 }
 
 // Registration trend chart
-function TrendChart({ stats }: { stats: any }) {
+function TrendChart({ stats }: { stats: AdminUserStatsFull | null }) {
   const { isDark } = useTheme();
   if (!stats?.registrationTrend?.length && !stats?.loginTrend?.length) return null;
-  const regDates = stats.registrationTrend?.map((d: any) => d.date) || [];
-  const regCounts = stats.registrationTrend?.map((d: any) => parseInt(d.count)) || [];
-  const loginDates = stats.loginTrend?.map((d: any) => d.date) || [];
-  const loginCounts = stats.loginTrend?.map((d: any) => parseInt(d.count)) || [];
+  const regDates = stats.registrationTrend?.map((d: { date: string; count: string }) => d.date) || [];
+  const regCounts = stats.registrationTrend?.map((d: { date: string; count: string }) => parseInt(d.count)) || [];
+  const loginDates = stats.loginTrend?.map((d: { date: string; count: string }) => d.date) || [];
+  const loginCounts = stats.loginTrend?.map((d: { date: string; count: string }) => parseInt(d.count)) || [];
 
   const allDates = [...new Set([...regDates, ...loginDates])].sort();
   const regMap = Object.fromEntries(regDates.map((d: string, i: number) => [d, regCounts[i]]));
@@ -136,8 +137,8 @@ function EditUserModal({ user, open, onClose, onSuccess }: { user: UserRecord | 
       message.success('用户信息已更新');
       onClose();
       onSuccess();
-    } catch (err: any) {
-      if (err.message) message.error(err.message);
+    } catch (err) {
+      if (err instanceof Error && err.message) message.error(err.message);
     } finally { setLoading(false); }
   };
 
@@ -214,7 +215,7 @@ function UserNotes({ userId }: { userId: number }) {
 
 // User detail drawer
 function UserDetailDrawer({ userId, open, onClose }: { userId: number | null; open: boolean; onClose: () => void }) {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<UserDetailData | null>(null);
   const [loading, setLoading] = useState(false);
 
   useEffect(() => {
@@ -259,14 +260,15 @@ function UserDetailDrawer({ userId, open, onClose }: { userId: number | null; op
             <Descriptions.Item label="注册时间">{new Date(data.user.created_at).toLocaleString('zh-CN')}</Descriptions.Item>
             <Descriptions.Item label="最后登录">{data.user.last_login_at ? new Date(data.user.last_login_at).toLocaleString('zh-CN') : '从未登录'}</Descriptions.Item>
             <Descriptions.Item label="最后登录IP">{data.user.last_login_ip || '-'}</Descriptions.Item>
-            <Descriptions.Item label="关联账户">{data.oauthAccounts?.length > 0 ? data.oauthAccounts.map((o: any) => <Tag key={o.provider} color="green">{o.provider}</Tag>) : '-'}</Descriptions.Item>
+            <Descriptions.Item label="关联账户">{data.oauthAccounts?.length ? data.oauthAccounts.map((o: { provider: string }) => <Tag key={o.provider} color="green">{o.provider}</Tag>) : '-'}</Descriptions.Item>
             <Descriptions.Item label="登录失败">{data.user.login_fail_count || 0} 次</Descriptions.Item>
             <Descriptions.Item label="VIP状态" span={2}>
               {(() => {
-                const isVip = data.user.subscription_status === 'premium' && data.user.subscription_end && new Date(data.user.subscription_end) > new Date();
+                const subEnd = data.user.subscription_end || '';
+                const isVip = data.user.subscription_status === 'premium' && subEnd && new Date(subEnd) > new Date();
                 if (isVip) {
-                  const daysLeft = Math.ceil((new Date(data.user.subscription_end).getTime() - Date.now()) / 86400000);
-                  return <Tag color="gold" icon={<GiftOutlined />}>VIP会员 剩余{daysLeft}天 (到期: {new Date(data.user.subscription_end).toLocaleDateString('zh-CN')})</Tag>;
+                  const daysLeft = Math.ceil((new Date(subEnd).getTime() - Date.now()) / 86400000);
+                  return <Tag color="gold" icon={<GiftOutlined />}>VIP会员 剩余{daysLeft}天 (到期: {new Date(subEnd).toLocaleDateString('zh-CN')})</Tag>;
                 }
                 return <Tag>普通用户</Tag>;
               })()}
@@ -274,18 +276,18 @@ function UserDetailDrawer({ userId, open, onClose }: { userId: number | null; op
           </Descriptions>
 
           <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-            <Col span={8}><Card size="small"><Statistic title="持仓记录" value={parseInt(data.portfolio?.record_count) || 0} prefix={<FundOutlined />} valueStyle={{ fontSize: 20 }} /></Card></Col>
-            <Col span={8}><Card size="small"><Statistic title="总投入" value={parseFloat(data.portfolio?.total_invested) || 0} prefix="¥" precision={0} valueStyle={{ fontSize: 20 }} /></Card></Col>
+            <Col span={8}><Card size="small"><Statistic title="持仓记录" value={parseInt(data.portfolio?.record_count ?? '0') || 0} prefix={<FundOutlined />} valueStyle={{ fontSize: 20 }} /></Card></Col>
+            <Col span={8}><Card size="small"><Statistic title="总投入" value={parseFloat(data.portfolio?.total_invested ?? '0') || 0} prefix="¥" precision={0} valueStyle={{ fontSize: 20 }} /></Card></Col>
             <Col span={8}><Card size="small"><Statistic title="自选基金" value={data.watchlistCount || 0} prefix={<StarOutlined />} valueStyle={{ fontSize: 20 }} /></Card></Col>
           </Row>
 
-          {data.portfolio && parseFloat(data.portfolio.total_pnl) !== 0 && (
+          {data.portfolio && parseFloat(data.portfolio.total_pnl ?? '0') !== 0 && (
             <Card size="small" style={{ marginBottom: 16 }}>
               <Row gutter={16}>
-                <Col span={8}><Statistic title="总市值" value={parseFloat(data.portfolio.total_value) || 0} prefix="¥" precision={2} valueStyle={{ fontSize: 16 }} /></Col>
-                <Col span={8}><Statistic title="总盈亏" value={parseFloat(data.portfolio.total_pnl) || 0} prefix="¥" precision={2}
-                  valueStyle={{ fontSize: 16, color: parseFloat(data.portfolio.total_pnl) >= 0 ? 'var(--danger)' : 'var(--success)' }} /></Col>
-                <Col span={8}><Statistic title="定投计划" value={parseInt(data.dcaPlans?.total) || 0} suffix={`/ ${parseInt(data.dcaPlans?.active) || 0} 活跃`} valueStyle={{ fontSize: 16 }} /></Col>
+                <Col span={8}><Statistic title="总市值" value={parseFloat(data.portfolio.total_value ?? '0') || 0} prefix="¥" precision={2} valueStyle={{ fontSize: 16 }} /></Col>
+                <Col span={8}><Statistic title="总盈亏" value={parseFloat(data.portfolio.total_pnl ?? '0') || 0} prefix="¥" precision={2}
+                  valueStyle={{ fontSize: 16, color: parseFloat(data.portfolio.total_pnl ?? '0') >= 0 ? 'var(--danger)' : 'var(--success)' }} /></Col>
+                <Col span={8}><Statistic title="定投计划" value={parseInt(data.dcaPlans?.total ?? '0') || 0} suffix={`/ ${parseInt(data.dcaPlans?.active ?? '0') || 0} 活跃`} valueStyle={{ fontSize: 16 }} /></Col>
               </Row>
             </Card>
           )}
@@ -312,12 +314,12 @@ function UserDetailDrawer({ userId, open, onClose }: { userId: number | null; op
 
 // Login logs tab
 function LoginLogsTab() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<LoginLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
   const [statusFilter, setStatusFilter] = useState<string>('');
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<Record<string, unknown> | null>(null);
 
   const fetchLogs = useCallback(async (pg = 1, status = statusFilter) => {
     try {
@@ -343,10 +345,10 @@ function LoginLogsTab() {
     <div>
       {stats && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="总记录" value={parseInt(stats.total) || 0} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="成功" value={parseInt(stats.success_count) || 0} valueStyle={{ color: 'var(--success)' }} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="失败" value={parseInt(stats.failed_count) || 0} valueStyle={{ color: 'var(--danger)' }} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="24h登录" value={parseInt(stats.last_24h) || 0} prefix={<LoginOutlined />} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="总记录" value={parseInt(String(stats.total ?? '0')) || 0} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="成功" value={parseInt(String(stats.success_count ?? '0')) || 0} valueStyle={{ color: 'var(--success)' }} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="失败" value={parseInt(String(stats.failed_count ?? '0')) || 0} valueStyle={{ color: 'var(--danger)' }} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="24h登录" value={parseInt(String(stats.last_24h ?? '0')) || 0} prefix={<LoginOutlined />} /></Card></Col>
         </Row>
       )}
       <Space style={{ marginBottom: 12 }}>
@@ -363,10 +365,9 @@ function LoginLogsTab() {
         pagination={{ current: page, total, pageSize: 30, onChange: (p) => fetchLogs(p) }}
         columns={[
           { title: '时间', dataIndex: 'created_at', width: 170, render: (t: string) => new Date(t).toLocaleString('zh-CN') },
-          { title: '用户', key: 'user', width: 140, render: (_: any, r: any) => (
+          { title: '用户', key: 'user', width: 140, render: (_: unknown, r: LoginLog) => (
             <Space size={4}>
-              <span>{r.nickname || r.username}</span>
-              <Text type="secondary" style={{ fontSize: 11 }}>@{r.username}</Text>
+              <span>{r.username}</span>
             </Space>
           )},
           { title: '状态', dataIndex: 'status', width: 80, render: (s: string) => {
@@ -389,7 +390,7 @@ function LoginLogsTab() {
 
 // Online users component
 function OnlineUsersTab() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<OnlineUsersResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
@@ -423,7 +424,7 @@ function OnlineUsersTab() {
         size="small"
         pagination={false}
         columns={[
-          { title: '用户', key: 'user', render: (_: any, r: any) => (
+          { title: '用户', key: 'user', render: (_: unknown, r: OnlineUserItem) => (
             <Space>
               <Avatar size="small" icon={<UserOutlined />} src={r.avatar_url} style={{ background: r.role === 'admin' ? 'var(--color-purple)' : 'var(--primary)' }} />
               <div>
@@ -449,7 +450,7 @@ function OnlineUsersTab() {
 
 // Audit log tab
 function AuditLogTab() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<AuditLog[]>([]);
   const [loading, setLoading] = useState(true);
   const [total, setTotal] = useState(0);
   const [page, setPage] = useState(1);
@@ -528,7 +529,7 @@ export default function UserManagement() {
   const [sortField, setSortField] = useState('created_at');
   const [sortOrder, setSortOrder] = useState('desc');
   const [selectedRowKeys, setSelectedRowKeys] = useState<number[]>([]);
-  const [stats, setStats] = useState<any>(null);
+  const [stats, setStats] = useState<AdminUserStatsFull | null>(null);
   const [detailUserId, setDetailUserId] = useState<number | null>(null);
   const [detailOpen, setDetailOpen] = useState(false);
   const [editUser, setEditUser] = useState<UserRecord | null>(null);
@@ -543,7 +544,7 @@ export default function UserManagement() {
   const fetchUsers = useCallback(async (pg = page, size = pageSize, s = search, r = roleFilter, st = statusFilter, v = vipFilter, sort = sortField, order = sortOrder) => {
     try {
       setLoading(true);
-      const params: any = { page: pg, pageSize: size, search: s || undefined, role: r || undefined, status: st || undefined, sort, order };
+      const params: Record<string, string | number | undefined> = { page: pg, pageSize: size, search: s || undefined, role: r || undefined, status: st || undefined, sort, order };
       if (v === 'true') params.vip = 'true';
       else if (v === 'false') params.vip = 'false';
       const data = await adminApi.getUsers(params);
@@ -566,13 +567,13 @@ export default function UserManagement() {
 
   const handleRoleChange = async (id: number, role: string) => {
     try { await adminApi.updateUserRole(id, role); message.success('角色修改成功'); fetchUsers(); fetchStats(); }
-    catch (err: any) { message.error(err.message || '修改失败'); }
+    catch (err) { message.error(err instanceof Error ? err.message : '修改失败'); }
   };
 
   const handleStatusToggle = async (id: number, currentStatus: string) => {
     const newStatus = currentStatus === 'active' ? 'disabled' : 'active';
     try { await adminApi.updateUserStatus(id, newStatus); message.success(newStatus === 'disabled' ? '已禁用' : '已启用'); fetchUsers(); fetchStats(); }
-    catch (err: any) { message.error(err.message || '操作失败'); }
+    catch (err) { message.error(err instanceof Error ? err.message : '操作失败'); }
   };
 
   const handleResetPassword = async (id: number, username: string) => {
@@ -580,12 +581,12 @@ export default function UserManagement() {
       const res = await adminApi.resetPassword(id);
       setResetPwdModal({ open: true, userId: id, username, newPassword: res.newPassword });
       message.success('密码已重置');
-    } catch (err: any) { message.error(err.message || '重置失败'); }
+    } catch (err) { message.error(err instanceof Error ? err.message : '重置失败'); }
   };
 
   const handleDelete = async (id: number) => {
     try { await adminApi.deleteUser(id); message.success('用户已删除'); fetchUsers(); fetchStats(); setSelectedRowKeys(prev => prev.filter(k => k !== id)); }
-    catch (err: any) { message.error(err.message || '删除失败'); }
+    catch (err) { message.error(err instanceof Error ? err.message : '删除失败'); }
   };
 
   const handleGrantVip = async () => {
@@ -595,7 +596,7 @@ export default function UserManagement() {
       message.success(res.message);
       setVipModalOpen(false);
       fetchUsers(); fetchStats();
-    } catch (err: any) { message.error(err.message || '操作失败'); }
+    } catch (err) { message.error(err instanceof Error ? err.message : '操作失败'); }
   };
 
   const handleExtendVip = async () => {
@@ -605,7 +606,7 @@ export default function UserManagement() {
       message.success(res.message);
       setVipModalOpen(false);
       fetchUsers(); fetchStats();
-    } catch (err: any) { message.error(err.message || '操作失败'); }
+    } catch (err) { message.error(err instanceof Error ? err.message : '操作失败'); }
   };
 
   const handleRevokeVip = async (id: number) => {
@@ -613,7 +614,7 @@ export default function UserManagement() {
       await adminApi.revokeVip(id);
       message.success('VIP已撤销');
       fetchUsers(); fetchStats();
-    } catch (err: any) { message.error(err.message || '操作失败'); }
+    } catch (err) { message.error(err instanceof Error ? err.message : '操作失败'); }
   };
 
   const handleBatchAction = async (action: string, role?: string) => {
@@ -633,16 +634,22 @@ export default function UserManagement() {
           message.success('批量操作成功');
           setSelectedRowKeys([]);
           fetchUsers(); fetchStats();
-        } catch (err: any) { message.error(err.message || '批量操作失败'); }
+        } catch (err) { message.error(err instanceof Error ? err.message : '批量操作失败'); }
       },
     });
   };
 
-  const handleTableChange = (pagination: any, _filters: any, sorter: any) => {
+  const handleTableChange = (
+    pagination: { current?: number; pageSize?: number },
+    _filters: unknown,
+    rawSorter: unknown,
+  ) => {
+    const first = Array.isArray(rawSorter) ? rawSorter[0] : rawSorter;
+    const s = (first ?? {}) as { field?: string; order?: string };
     const newPage = pagination.current || 1;
     const newSize = pagination.pageSize || 20;
-    const newSort = sorter.field || 'created_at';
-    const newOrder = sorter.order === 'ascend' ? 'asc' : 'desc';
+    const newSort = String(s?.field || 'created_at');
+    const newOrder = s?.order === 'ascend' ? 'asc' : 'desc';
     setPage(newPage); setPageSize(newSize); setSortField(newSort); setSortOrder(newOrder);
     fetchUsers(newPage, newSize, search, roleFilter, statusFilter, newSort, newOrder);
   };
@@ -652,7 +659,7 @@ export default function UserManagement() {
       title: '用户',
       key: 'user',
       sorter: true,
-      render: (_: any, record: UserRecord) => (
+      render: (_: unknown, record: UserRecord) => (
         <Space style={{ cursor: 'pointer' }} onClick={() => { setDetailUserId(record.id); setDetailOpen(true); }}>
           <Avatar size="small" icon={<UserOutlined />} src={record.avatar_url} style={{ background: record.role === 'admin' ? 'var(--color-purple)' : 'var(--primary)' }} />
           <div>
@@ -690,7 +697,7 @@ export default function UserManagement() {
       title: 'VIP',
       key: 'vip',
       width: 110,
-      render: (_: any, record: UserRecord) => {
+      render: (_: unknown, record: UserRecord) => {
         const isVip = record.subscription_status === 'premium' && record.subscription_end && new Date(record.subscription_end) > new Date();
         if (!isVip) return <Text type="secondary">-</Text>;
         const daysLeft = Math.ceil((new Date(record.subscription_end).getTime() - Date.now()) / 86400000);
@@ -707,7 +714,7 @@ export default function UserManagement() {
       title: '持仓',
       key: 'portfolio',
       width: 120,
-      render: (_: any, record: UserRecord) => (
+      render: (_: unknown, record: UserRecord) => (
         <div>
           <div style={{ fontSize: 13 }}>{record.record_count} 条</div>
           {record.total_invested > 0 && <div style={{ fontSize: 11, color: 'var(--text-tertiary)' }}>¥{parseFloat(String(record.total_invested)).toLocaleString()}</div>}
@@ -742,7 +749,7 @@ export default function UserManagement() {
       key: 'action',
       width: 120,
       fixed: 'right' as const,
-      render: (_: any, record: UserRecord) => {
+      render: (_: unknown, record: UserRecord) => {
         if (record.id === currentUser?.id) return <Tag color="blue">当前用户</Tag>;
         const isVip = record.subscription_status === 'premium' && record.subscription_end && new Date(record.subscription_end) > new Date();
         const items = [

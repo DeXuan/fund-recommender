@@ -101,3 +101,6 @@ start-vite.ps1
 
 # 本地热修备份
 *.bak.*
+
+# 归档的一次性诊断脚本
+scripts/oneoff/

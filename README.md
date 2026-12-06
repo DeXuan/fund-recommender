@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.8-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.9-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -325,7 +325,7 @@ import 阶段崩溃，因此 `src/test/setup.ts` 会在加载 i18n 之前注入�
 - QDII 中 2 只暂停申购产品净值停留在停售日；新成立基金缺近1年/近6月数据属正常
 - 前端语句覆盖率 18.9%，仍偏低；后续按模块补测（组合/选股/CMB 路由）
 
-**质量债务基线（棘轮锁定，不随迭代增长）：** 650 条 ESLint 警告（508 条 `no-explicit-any`）。
+**质量债务基线（棘轮锁定，不随迭代增长）：** 578 条 ESLint 警告（436 条 `no-explicit-any`，v1.4.9 已从 508 削减 72 条：SystemMonitor/UserManagement 全量类型化）。
 新增代码不允许提高该基线；存量按模块逐步替换为具体类型。
 
 ## 刷新防白闪（pre-paint）
@@ -480,7 +480,7 @@ JIJIN_ALERT_WEBHOOK_TYPE=wecom   # wecom | dingtalk | feishu | serverchan
 > `PYTHON_BIN` → `python3` → `python` 顺序探测。
 
 数据现状核验：`node scripts/check-data-status.cjs`（各表最新日期一目了然）。
-当前生产快照：**6569 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新；
+当前生产快照：**6577 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新；
 招行理财 `cmb_products` 147 个、`cmb_zhaoyin_nav` 3.36 万条 / 300 个产品（最新净值 2026-12-04），
 其中自选清单 96 个产品已补齐赎回规则、状态标签与年化收益，147 只产品净值全部在 7 天内。
 QDII 专栏 337 只基金（过滤暂停/场内 ETF 后展示 286 只），净值/收益率/限额/规模/费率已全量刷新。

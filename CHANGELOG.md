@@ -4,6 +4,22 @@
 
 ## [Unreleased]
 
+## [1.4.9] — 2026-12-06
+
+针对 v1.4.8 自评遗留短板（代码质量 6.5 分）的第二轮优化。
+
+### Changed
+- **Admin 监控全量类型化（-58 处 any）** — 实测抓取 `/admin/health-check`、`/admin/api-stats`、`/admin/table-space`、`/admin/db-details`、`/admin/online-users`、`/admin/server-resources`、`/admin/metrics` 的真实响应形状，在 `src/types/api.ts` 新增 14 个 DTO（HealthCheckResponse、ApiStatsLiveResponse、TableSpaceResponse、DbDetailsResponse、ServerResourcesResponse、OnlineUsersResponse、UserDetailData、AdminUserStatsFull、AlertRule 扩展、AlertHistoryItem 等）；`SystemMonitor.tsx`（30 → 0）与 `UserManagement.tsx`（28 → 0）全量替换 `any`。
+- `src/services/api.ts`：getHealthCheck/getApiStats/getDbDetails/getTableSpace/getServerResources/getOnlineUsers/getUserDetail 改为具体 DTO；删除失真的 ApiStatsResponse（其形状与实际接口不符）。
+- **一次性脚本归档** — 4 个零引用诊断脚本（apple_concept/csi300 分析、fetch_cmb_products、seed-guan-portfolio）移入 `scripts/oneoff/` 并从版本管理排除。
+- **质量棘轮收紧** — lint `--max-warnings` 650 → **578**（`no-explicit-any` 508 → 436）。
+- catch (err: any) → catch (err) + instanceof 收窄（UserManagement 9 处）。
+
+### Verified
+- 本地：前端 128/128、后端 249/249、Python 11/11、tsc 干净、lint 0 error（578 基线）、build 通过。
+- 生产全站验收 **13/13**：9 页面渲染无未捕获异常、探活 1.4.9、文档 404、核心数据（QDII >300、CMB 147 且赎回规则 ≥144）、admin 监控接口 6 项检查、移动端无溢出。
+- 后端覆盖率 42.46%（本轮 -1.44pp 为删除 1703 行死代码所致，测试数不变），前端 18.88%。
+
 ## [1.4.8] — 2026-12-06
 
 全面自评（架构/质量/测试/安全/性能/数据/UX/文档/运维/流程，综合 7.7/10）后的 P0+P1 优化。
