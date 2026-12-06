@@ -35,6 +35,9 @@ jobs:
       - name: Backend tests with coverage
         run: npx c8 --reporter=text --reporter=lcov --reporter-dir=coverage/server node --test --test-force-exit server/__tests__/*.test.cjs
 
+      - name: Python metrics tests (CMB annualization)
+        run: npm run test:python
+
       - name: Build
         run: npm run build
 

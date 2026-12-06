@@ -31,15 +31,32 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.7';
+const APP_VERSION = '1.4.8';
 const APP_BUILD = '20261206';
 
 const changelog = [
   {
-    version: 'v1.4.7',
+    version: 'v1.4.8',
     date: '2026-12-06',
     tag: 'latest' as const,
     color: 'blue',
+    items: [
+      '工程全面自评（10 维度 7.7/10）并完成 P0/P1 优化',
+      '新增免登录探活 /api/health；API 文档生产环境默认关闭（DOCS_PUBLIC 可开）',
+      '删除 1,703 行零引用死代码；修复手动触发招行净值调用会卡死旧脚本/硬编码 python',
+      '招行年化口径抽为 cmb_metrics.py，新增 11 个 Python 回归测试并接入 CI',
+      '新增财联社签名/新闻去重/SSE 上限单测；后端测试 234 → 244',
+      '修复 coverage 脚本挂死；前端覆盖率门槛 18/16/8/8 → 20/18/9/9',
+      'ESLint 自动清理 44 条告警并设 --max-warnings 棘轮（650）',
+      'CMB 净值接口 sort/order 参数此前无效，现已生效',
+      '修复行业分析页整页崩溃（星级 repeat 负数抛 RangeError）；赎回规则覆盖 103 → 145/147',
+      '全站生产冒烟 14/14 通过（9 页面 + 探活 + 文档门控 + 数据接口 + 移动端）',
+    ],
+  },
+  {
+    version: 'v1.4.7',
+    date: '2026-12-06',
+    color: 'default',
     items: [
       'QDII 专栏全量刷新：337 只基金净值/收益率/限额/规模/费率更新',
       'QDII 脚本补齐管理费/托管费/销售服务费与规模、基金经理，每日任务自动维护',
@@ -323,7 +340,8 @@ const techStack = {
   ],
   testing: [
     { name: 'Vitest 3', desc: '前端单元测试（128 个）' },
-    { name: 'node:test', desc: '后端单元测试（234 个）' },
+    { name: 'node:test', desc: '后端单元测试（249 个）' },
+    { name: 'Python unittest', desc: '年化口径测试（11 个）' },
     { name: 'Playwright', desc: 'E2E 测试（308 个 / 7 机型）' },
     { name: 'GitHub Actions', desc: 'CI/CD 流水线' },
   ],

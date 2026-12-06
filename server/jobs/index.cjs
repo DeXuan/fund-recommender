@@ -3,36 +3,10 @@
  * 从 index.cjs 抽离所有 scheduleDaily 任务，保持入口文件精简
  */
 const path = require('path');
-const fs = require('fs');
 const { spawn } = require('child_process');
 const logger = require('../utils/logger.cjs');
 const { scheduleDaily } = require('../utils/scheduler.cjs');
-
-/**
- * 解析可用的 Python 解释器。
- * 生产服务器通常只有 python3（Debian/Ubuntu 默认不提供 python 别名），
- * 而 Windows 开发机上往往只有 python。硬编码任一个都会让定时任务静默失败，
- * 所以按 PYTHON_BIN → python3 → python 的顺序探测。
- */
-const PYTHON_BIN = (() => {
-  if (process.env.PYTHON_BIN) return process.env.PYTHON_BIN;
-  const candidates = process.platform === 'win32' ? ['python', 'python3'] : ['python3', 'python'];
-  for (const bin of candidates) {
-    const dirs = (process.env.PATH || '').split(path.delimiter);
-    const exts = process.platform === 'win32' ? ['.exe', '.cmd', ''] : [''];
-    for (const dir of dirs) {
-      for (const ext of exts) {
-        if (!dir) continue;
-        try {
-          if (fs.existsSync(path.join(dir, bin + ext))) return bin;
-        } catch {
-          /* 忽略不可读目录 */
-        }
-      }
-    }
-  }
-  return candidates[0];
-})();
+const { PYTHON_BIN } = require('../utils/python-bin.cjs');
 
 /**
  * 注册所有每日定时任务

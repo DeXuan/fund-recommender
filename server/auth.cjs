@@ -533,7 +533,7 @@ router.post('/guest', strictLimit, async (req, res) => {
     const guestUsername = 'guest_visitor';
 
     // 查找或自动创建独立的游客账户
-    let result = await pool.query(
+    const result = await pool.query(
       'SELECT id, username, nickname, avatar_url, role FROM users WHERE username = $1',
       [guestUsername]
     );

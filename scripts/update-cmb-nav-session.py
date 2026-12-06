@@ -36,6 +36,10 @@ from playwright.sync_api import sync_playwright
 
 sys.stdout = io.TextIOWrapper(sys.stdout.buffer, encoding='utf-8')
 
+# 年化口径纯函数在 cmb_metrics.py，由 scripts/test/test_cmb_metrics.py 回归锁定
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from cmb_metrics import compute_annualized  # noqa: E402
+
 NAV_PAGE = 'https://cfweb.paas.cmbchina.com/personal/prodvalue'
 API_PATH = '/api/ProductValue/getSAValueByPageOrDate'
 DETAIL_PATH = '/api/ProductInfo/getSAProductDetailInfo'
@@ -322,41 +326,11 @@ def save_to_cmb_products(conn, code, name, latest, detail):
     conn.commit()
 
 
-def find_nav_near_date(history, target_date):
-    """查找最接近目标日期的净值记录（<= target_date 的最后一条）"""
-    best = None
-    for item in history:
-        if item['date'] <= target_date:
-            best = item
-    return best
-
-
-def calc_period_return(current_nav, start_nav):
-    """计算区间涨跌幅: (当前净值 - 起始净值) / 起始净值 * 100"""
-    if not start_nav or not current_nav or start_nav <= 0:
-        return None
-    return round((current_nav - start_nav) / start_nav * 100, 4)
-
-
-def annualize_return(period_return, days):
-    """区间涨跌幅 → 年化收益率: 区间收益率 × 365 / 天数（简单年化）
-
-    用招行 App 展示的近1月/近3月年化反推口径：简单年化 MAE 0.005pp，
-    复利年化 MAE 0.021pp（113354A App 5.92% vs 复利 6.08%），故采用简单年化。
-    区间不足 7 天时年化会把一天波动放大成极端值，直接返回 None。
-    """
-    if period_return is None or not days or days < 7:
-        return None
-    value = period_return * 365.0 / days
-    return round(max(min(value, 9999), -9999), 4)
-
-
 def compute_and_store_period_returns(conn):
-    """计算所有产品的区间涨跌幅并年化存储
+    """按 cmb_metrics.compute_annualized 的口径年化所有产品收益并入库
 
-    近1月/近3月/近6月按自然日回看（30/90/180 天），取回看日之前的最后一条净值；
-    今年以来取 1 月 1 日前最后一条；成立以来取历史第一条。
-    年化结果写入 cmb_zhaoyin_nav 最新净值日对应行的 *_annualized 字段。
+    口径细节（回看取点、简单年化、7 天护栏、今年以来回退成立以来）
+    全部在 cmb_metrics.py，由 scripts/test/test_cmb_metrics.py 回归锁定。
     """
     print('=' * 64)
     print('计算区间涨跌幅')
@@ -387,53 +361,9 @@ def compute_and_store_period_returns(conn):
     updated_count = 0
     with conn.cursor() as cur:
         for code, history in history_map.items():
-            if len(history) < 2:
+            out = compute_annualized(history)
+            if out is None:
                 continue
-
-            latest = history[-1]
-            current_nav = latest['nav']
-            current_date = datetime.strptime(latest['date'], '%Y-%m-%d')
-            current_date_str = latest['date']
-
-            # 近一月 / 近三月 / 近六月 / 今年以来 / 成立以来年化收益率
-            d1m = current_date - timedelta(days=30)
-            nav1m = find_nav_near_date(history, d1m.strftime('%Y-%m-%d'))
-            return1m = annualize_return(
-                calc_period_return(current_nav, nav1m['nav'] if nav1m else None),
-                (current_date - datetime.strptime(nav1m['date'], '%Y-%m-%d')).days if nav1m else None,
-            )
-
-            d3m = current_date - timedelta(days=90)
-            nav3m = find_nav_near_date(history, d3m.strftime('%Y-%m-%d'))
-            return3m = annualize_return(
-                calc_period_return(current_nav, nav3m['nav'] if nav3m else None),
-                (current_date - datetime.strptime(nav3m['date'], '%Y-%m-%d')).days if nav3m else None,
-            )
-
-            d6m = current_date - timedelta(days=180)
-            nav6m = find_nav_near_date(history, d6m.strftime('%Y-%m-%d'))
-            return6m = annualize_return(
-                calc_period_return(current_nav, nav6m['nav'] if nav6m else None),
-                (current_date - datetime.strptime(nav6m['date'], '%Y-%m-%d')).days if nav6m else None,
-            )
-
-            first_nav = history[0]
-
-            ytd_start = f"{current_date.year}-01-01"
-            nav_ytd = find_nav_near_date(history, ytd_start)
-            # 产品在今年成立时没有年初净值，今年以来按成立以来计算（行业惯例）
-            if nav_ytd is None:
-                nav_ytd = first_nav
-            return_ytd = annualize_return(
-                calc_period_return(current_nav, nav_ytd['nav']),
-                (current_date - datetime.strptime(nav_ytd['date'], '%Y-%m-%d')).days,
-            )
-
-            return_since = annualize_return(
-                calc_period_return(current_nav, first_nav['nav']),
-                (current_date - datetime.strptime(first_nav['date'], '%Y-%m-%d')).days,
-            )
-
             cur.execute("""
                 UPDATE cmb_zhaoyin_nav
                 SET return_1m_annualized = %s,
@@ -442,7 +372,7 @@ def compute_and_store_period_returns(conn):
                     return_ytd_annualized = %s,
                     return_since_annualized = %s
                 WHERE product_code = %s AND nav_date = %s
-            """, (return1m, return3m, return6m, return_ytd, return_since, code, current_date_str))
+            """, (out['1m'], out['3m'], out['6m'], out['ytd'], out['since'], code, history[-1]['date']))
 
             if cur.rowcount > 0:
                 updated_count += 1

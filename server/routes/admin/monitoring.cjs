@@ -524,7 +524,7 @@ router.get('/server-resources', async (req, res) => {
     tcpConnections.total = Math.max(0, parseInt(tcpCount) - 1);
 
     // Open files
-    let openFiles = parseInt(fdCount) || 0;
+    const openFiles = parseInt(fdCount) || 0;
 
     const result = {
       cpu: { usage: cpuUsage, cores: cpuCores, model: cpuModel, loadAvg: loadAvgForCpu },
@@ -724,7 +724,7 @@ router.get('/logs', async (req, res) => {
       return res.json({ logs: [], total: 0, page: parseInt(page), pageSize: parseInt(pageSize) });
     }
 
-    let content = fs.readFileSync(logPath, 'utf-8');
+    const content = fs.readFileSync(logPath, 'utf-8');
     let lines = content.split('\n').filter(line => line.trim());
 
     // Filter by keyword

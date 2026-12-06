@@ -1,1 +1,40 @@
-'use strict';const express=require('express');const router=express.Router();const spec={"openapi":"3.0.3","info":{"title":"Fund Data Dashboard API","version":"1.2.0","description":"Personal fund investment management platform"},"servers":[{"url":"/api"}],"components":{"securitySchemes":{"bearerAuth":{"type":"http","scheme":"bearer","bearerFormat":"JWT"}}},"paths":{"/auth/me":{"get":{"tags":["Auth"],"summary":"Current user profile","responses":{"200":{"description":"Success"}}}},"/auth/login":{"post":{"tags":["Auth"],"summary":"Login","responses":{"200":{"description":"Success"}}}},"/auth/register":{"post":{"tags":["Auth"],"summary":"Register","responses":{"200":{"description":"Success"}}}},"/funds":{"get":{"tags":["Funds"],"summary":"List funds","responses":{"200":{"description":"Success"}}}},"/funds/{code}":{"get":{"tags":["Funds"],"summary":"Fund detail","responses":{"200":{"description":"Success"}}}},"/funds/qdii":{"get":{"tags":["Funds"],"summary":"QDII funds","responses":{"200":{"description":"Success"}}}},"/funds/hs300":{"get":{"tags":["Funds"],"summary":"HS300 funds","responses":{"200":{"description":"Success"}}}},"/market/indices":{"get":{"tags":["Market"],"summary":"Market indices","responses":{"200":{"description":"Success"}}}},"/market/sectors":{"get":{"tags":["Market"],"summary":"Sector data","responses":{"200":{"description":"Success"}}}},"/market/capital-flow":{"get":{"tags":["Market"],"summary":"Capital flow","responses":{"200":{"description":"Success"}}}},"/portfolio/summary":{"get":{"tags":["Portfolio"],"summary":"Holdings summary","responses":{"200":{"description":"Success"}}}},"/portfolio/insights":{"get":{"tags":["Portfolio"],"summary":"Insights","responses":{"200":{"description":"Success"}}}},"/portfolio/risk-profile":{"post":{"tags":["Portfolio"],"summary":"Risk assessment","responses":{"200":{"description":"Success"}}}},"/tools/dca":{"post":{"tags":["Tools"],"summary":"DCA calculator","responses":{"200":{"description":"Success"}}}},"/tools/compare":{"post":{"tags":["Tools"],"summary":"Fund compare","responses":{"200":{"description":"Success"}}}},"/subscription/plans":{"get":{"tags":["Subscription"],"summary":"Plan list","responses":{"200":{"description":"Success"}}}},"/stock-picker/rank":{"post":{"tags":["StockPicker"],"summary":"Rank funds","responses":{"200":{"description":"Success"}}}},"/stock-picker/factors":{"get":{"tags":["StockPicker"],"summary":"Factor config","responses":{"200":{"description":"Success"}}}},"/ai/chat":{"post":{"tags":["AI"],"summary":"Chat","responses":{"200":{"description":"Success"}}}},"/ai/history":{"get":{"tags":["AI"],"summary":"Chat history","responses":{"200":{"description":"Success"}}}},"/admin/users":{"get":{"tags":["Admin"],"summary":"List users","responses":{"200":{"description":"Success"}}}},"/admin/metrics":{"get":{"tags":["Admin"],"summary":"Server metrics","responses":{"200":{"description":"Success"}}}},"/watchlist":{"get":{"tags":["Watchlist"],"summary":"Watchlist","responses":{"200":{"description":"Success"}}}},"/status":{"get":{"tags":["System"],"summary":"Data update status","responses":{"200":{"description":"Success"}}}}}};router.get('/json',(r,s)=>{s.json(spec)});router.get('/',(r,s)=>{s.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>API Docs</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"></head><body><div id="swagger"></div><script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:"/api/docs/json",dom_id:"#swagger"})</script></body></html>`)});module.exports=router;
+'use strict';
+
+/**
+ * API 文档（Swagger UI）
+ *
+ * spec 独立放在 swagger-spec.json，版本从 package.json 注入，避免再次过期。
+ * 生产环境默认不公开（防 API 结构外泄），需要时设 DOCS_PUBLIC=true 开放。
+ */
+
+const express = require('express');
+const pkg = require('../package.json');
+const spec = require('./swagger-spec.json');
+
+/** 生产默认关闭；非生产（开发/测试/CI）默认开放；DOCS_PUBLIC 显式覆盖 */
+function docsEnabled(env = process.env) {
+  if (env.DOCS_PUBLIC === 'true') return true;
+  if (env.DOCS_PUBLIC === 'false') return false;
+  return env.NODE_ENV !== 'production';
+}
+
+const router = express.Router();
+
+router.use((req, res, next) => {
+  if (!docsEnabled()) {
+    return res.status(404).json({ error: 'API 文档未开放（生产默认关闭，设 DOCS_PUBLIC=true 开启）' });
+  }
+  next();
+});
+
+router.get('/json', (req, res) => {
+  res.json({ ...spec, info: { ...spec.info, version: pkg.version } });
+});
+
+router.get('/', (req, res) => {
+  res.send(`<!DOCTYPE html><html lang="en"><head><meta charset="UTF-8"><title>API Docs</title><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui.css"></head><body><div id="swagger"></div><script src="https://cdn.jsdelivr.net/npm/swagger-ui-dist@5/swagger-ui-bundle.js"></script><script>SwaggerUIBundle({url:"/api/docs/json",dom_id:"#swagger"})</script></body></html>`);
+});
+
+router.docsEnabled = docsEnabled;
+
+module.exports = router;

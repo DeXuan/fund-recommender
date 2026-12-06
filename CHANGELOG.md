@@ -4,6 +4,36 @@
 
 ## [Unreleased]
 
+## [1.4.8] — 2026-12-06
+
+全面自评（架构/质量/测试/安全/性能/数据/UX/文档/运维/流程，综合 7.7/10）后的 P0+P1 优化。
+
+### Added
+- `GET /api/health` 免登录探活端点（返回 status/version/uptimeSeconds）；此前 `/health` 未被 nginx 代理、`/api/health` 落到鉴权 401，外部监控无法探活。
+- `scripts/cmb_metrics.py`：招行年化纯函数（回看取点、简单年化、7 天护栏、今年以来回退成立以来）从抓取脚本抽离；`scripts/test/test_cmb_metrics.py` 11 个 unittest 锁定口径，`npm run test:python` 接入 `npm test` 与 CI。
+- `server/utils/health.cjs`、`server/utils/python-bin.cjs`、`server/swagger-spec.json` 独立模块。
+- 后端单测：健康检查、swagger 门控/版本同步、财联社 `clsSign` 固定向量、新闻去重排序、SSE 上限（234 → 244）。
+
+### Fixed
+- **行业分析页整页崩溃（严重）** — `'☆'.repeat(5 - rating)` 在评分为 0 或缺失时收到负数，抛 `RangeError: Invalid count value`，React 整页被 ErrorBoundary 接管白屏。抽出 `formatRatingStars()` 统一钳制到 0..5，`IndustryAnalysis.tsx` 与 `HS300AnalysisPanel.tsx` 同步替换。
+- **手动触发招行净值仍调用会卡死的旧脚本**：`/api/cmb-products/update` 与 `/api/cmb-zhaoyin-nav/update` 原先硬编码 `spawn('python', fetch_cmb_personal_nav.py)`，在生产（只有 python3）会 ENOENT、且旧脚本分页元素缺失时静默卡死。现统一走 `PYTHON_BIN` + `update-cmb-nav-session.py` + 持仓估值同步。
+- **CMB 净值接口 `sort/order` 参数无效**：变量被接收但从未进入 SQL；改为外层子查询排序（DISTINCT ON 兼容）并白名单列名。
+- **`npm run test:server:coverage` 挂死**：c8 命令缺 `--test-force-exit`，实测 240s 超时失败；修复后约 50s 完成。
+- **API 文档生产裸奔**：`/api/docs` 公开暴露全部端点结构，且 spec 版本停留在 1.2.0；现生产默认 404（`DOCS_PUBLIC=true` 可开），版本跟随 package.json。
+- 删除零引用死代码 `server/api.cjs`、`server/portfolio.cjs`（共 1,703 行）。
+- SSE 长连接上限 200，超限返回 503，避免心跳定时器泄漏拖垮进程。
+- `scripts/derive-cmb-redeem-rules.cjs`：从产品名称解析赎回规则（只在名称明确写出期限时写入），赎回规则覆盖 103/147 → **145/147**，剩余 2 只名称无期限信息，页面显示 "-"。
+
+### Changed
+- ESLint：`--fix` 清理 44 条可自动修复告警；`npm run lint` 增加 `--max-warnings 650` 棘轮，防止质量债务回涨。
+- 前端覆盖率门槛由 lines 18 / statements 16 / branches 8 / functions 8 上调至 **20 / 18 / 9 / 9**（实测 21 / 18.89 / 10.82 / 10.36）。
+- README 新增「工程健康度与已知限制」章节、探活/文档门控检查项；测试命令与数量更新（128 + 244 + 11）。
+
+### Verified
+- 本地：前端 128/128、后端 249/249、Python 11/11、lint 0 error（650 警告基线）、build 通过。
+- 生产全站冒烟 **14/14 通过**：9 个页面（首页/基金列表/行业分析/QDII/招行理财/事件日历/持仓/选股/关于）渲染无未捕获异常、`/api/health` 免登录 200、`/api/docs/json` 404、核心数据接口（QDII 331 只、CMB 147 只）、CMB 排序生效、移动端三页无水平溢出。
+- 数据未受影响：cmb_products 147、QDII 331、fund_nav 最新 2026-12-06、cmb_zhaoyin_nav 最新 2026-12-04。
+
 ## [1.4.7] — 2026-12-06
 
 ### Added

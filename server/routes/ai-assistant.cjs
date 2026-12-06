@@ -366,7 +366,7 @@ async function ruleEngineFallback(msg, userId) {
       );
       const navMap = new Map(navResult.rows.map(r => [r.fund_code, r]));
 
-      let enrichedHoldings = [];
+      const enrichedHoldings = [];
       for (const h of holdingsResult.rows) {
         const nav = navMap.get(h.fund_code) || {};
         enrichedHoldings.push({
@@ -389,7 +389,7 @@ async function ruleEngineFallback(msg, userId) {
         const totalPnl = totalValue - totalCost;
         const totalReturn = totalCost > 0 ? (totalPnl / totalCost) * 100 : 0;
 
-        let lines = [];
+        const lines = [];
         lines.push(keywords.length > 0 ? `📊 "${keywords.join('、')}" 持仓收益情况：` : '📊 您的投资收益总览：');
         lines.push('');
         lines.push(`💰 投入本金：¥${totalCost.toFixed(2)}`);

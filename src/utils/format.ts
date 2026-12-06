@@ -43,3 +43,15 @@ export function getValuationColor(valuation: string | null | undefined): string 
 export function getReturnStyle(value: number): { color: string } {
   return { color: getReturnColor(value) };
 }
+
+/**
+ * 星级显示文本（满分 5）
+ *
+ * 直接用 '★'.repeat(rating) 时，rating 为 undefined/0/超过 5 会让
+ * '☆'.repeat(5 - rating) 收到负数并抛 RangeError，整页被 ErrorBoundary 接管
+ * （行业分析页曾因此白屏）。统一在此钳制。
+ */
+export function formatRatingStars(rating: number | null | undefined, max = 5): string {
+  const score = Math.max(0, Math.min(max, Math.round(Number(rating) || 0)));
+  return '★'.repeat(score) + '☆'.repeat(max - score);
+}
