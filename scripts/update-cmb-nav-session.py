@@ -272,11 +272,13 @@ def fetch_product(page, code, since, auth):
 
 def fetch_detail(page, code, auth):
     try:
-        body = page_post(page, DETAIL_PATH, {'saaCod': 'D07', 'funCod': code}, auth)
+        # 该接口参数必须走 query string，放在 JSON body 会返回「参数校验失败」
+        body = page_post(page, f'{DETAIL_PATH}?saaCod=D07&funCod={code}', {}, auth)
         return {
             'name': (body.get('prdName') or '').strip(),
             'risk': (body.get('risk') or '').strip(),
-            'status': (body.get('status') or '').strip(),
+            # 详情接口的 status 常为空，实际状态在 fndStsName（交易/发行/停售等）
+            'status': (body.get('fndStsName') or body.get('status') or '').strip(),
         }
     except Exception:
         return {}
@@ -364,7 +366,7 @@ def compute_and_store_period_returns(conn):
 
     with conn.cursor() as cur:
         cur.execute("""
-            SELECT product_code, unit_nav, nav_date
+            SELECT product_code, unit_nav, cumulative_nav, nav_date
             FROM cmb_zhaoyin_nav
             ORDER BY product_code, nav_date
         """)
@@ -375,11 +377,13 @@ def compute_and_store_period_returns(conn):
         code = row[0]
         if row[1] is None:
             continue
+        # 收益率用累计净值计算（分红会除权单位净值，用单位净值会低估收益）
+        nav_value = float(row[2]) if row[2] is not None else float(row[1])
         if code not in history_map:
             history_map[code] = []
         history_map[code].append({
-            'nav': float(row[1]),
-            'date': row[2].strftime('%Y-%m-%d') if isinstance(row[2], date) else row[2],
+            'nav': nav_value,
+            'date': row[3].strftime('%Y-%m-%d') if isinstance(row[3], date) else row[3],
         })
 
     updated_count = 0

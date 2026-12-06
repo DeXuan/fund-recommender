@@ -32,7 +32,7 @@ interface CMBProduct {
 
 const statusColor: Record<string, string> = {
   '存续': 'green', '正常': 'green', '封闭期': 'orange', '开放期': 'blue',
-  '已到期': 'red', '募集中': 'cyan', '持有中': 'green', '已售罄': 'red',
+  '已到期': 'red', '募集中': 'cyan', '持有中': 'green', '已售罄': 'red', '交易': 'green', '发行': 'cyan', '停售': 'orange',
 };
 
 // 自选清单状态标签配色：持有/已售罄是状态，历史正收益/人气是营销标签

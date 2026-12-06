@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.4-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.5-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -416,6 +416,14 @@ sha1 → md5 生成 `sign` 参数，否则 403。签名逻辑在 `server/news-fe
 净值、净值日期、风险等级由抓取脚本维护，导入不会覆盖。近1月/近3月优先展示清单快照
 （与招行 App 一致），近6月/今年以来/成立以来由净值历史年化计算；区间不足 7 天不年化。
 
+**收益口径：** 区间收益率优先用累计净值（`cumulative_nav`）计算——分红除权会让单位净值
+跳水，用单位净值会低估收益；无累计净值时回退单位净值。产品详情接口
+`getSAProductDetailInfo` 的参数必须走 query string（`?saaCod=D07&funCod=<code>`），
+放在 JSON body 会返回「参数校验失败」，风险等级/产品状态会一直为空。
+
+**成立以来口径：** 个别产品官方接口只暴露最近一段净值（显式 `startDate` 复查仍无更早数据），
+其「成立以来」实际是「自最早可得净值以来」，例如 `GD040241` 首条净值比募集开始日晚 603 天。
+
 ### 定时任务健康检查（jijin-healthcheck）
 
 `/usr/local/bin/jijin-healthcheck.sh`（cron 每日 11:40，`/etc/cron.d/jijin-healthcheck`）自动检查：
@@ -442,8 +450,8 @@ JIJIN_ALERT_WEBHOOK_TYPE=wecom   # wecom | dingtalk | feishu | serverchan
 
 数据现状核验：`node scripts/check-data-status.cjs`（各表最新日期一目了然）。
 当前生产快照：**6569 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新；
-招行理财 `cmb_products` 147 个、`cmb_zhaoyin_nav` 3.28 万条 / 300 个产品（最新净值 2026-12-04），
-其中自选清单 96 个产品已补齐赎回规则、状态标签与年化收益。
+招行理财 `cmb_products` 147 个、`cmb_zhaoyin_nav` 3.36 万条 / 300 个产品（最新净值 2026-12-04），
+其中自选清单 96 个产品已补齐赎回规则、状态标签与年化收益，147 只产品净值全部在 7 天内。
 
 ## 部署
 
