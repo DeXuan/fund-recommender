@@ -13,6 +13,7 @@ import ReactECharts from 'echarts-for-react';
 import { adminApi } from '../../services/api';
 import { useTheme } from '../../contexts/ThemeContext';
 import { getEchartsTheme } from '../../utils/echarts-theme';
+import type { HealthCheckResponse, HealthCheckItem, ApiStatsLiveResponse, ApiEndpointStat, TableSpaceResponse, TableSpaceItem, DbDetailsResponse, AdminLogEntry, AlertRule, AlertHistoryItem, AlertHistoryResponse, ServerResourcesResponse, DiskInfo, ServerProcess, SystemMetricsResponse, IndexSizeItem, DbConfigItem } from '../../types/api';
 
 const { Search } = Input;
 
@@ -64,7 +65,7 @@ function MetricsChart({ data }: { data: { timestamp: number; qps: number; cacheH
 
 // Health check component
 function HealthCheck() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<HealthCheckResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = useCallback(async () => {
@@ -107,7 +108,7 @@ function HealthCheck() {
       </Card>
 
       <Row gutter={[12, 12]}>
-        {data.checks?.map((check: any, idx: number) => (
+        {data.checks?.map((check: HealthCheckItem, idx: number) => (
           <Col xs={24} sm={12} md={8} key={idx}>
             <Card size="small" hoverable style={{ borderLeft: `3px solid ${check.status === 'healthy' ? 'var(--success)' : check.status === 'warning' ? 'var(--warning)' : 'var(--danger)'}` }}>
               <Space>
@@ -133,7 +134,7 @@ function HealthCheck() {
 // API statistics component
 function ApiStats() {
   const { isDark } = useTheme();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ApiStatsLiveResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [hours, setHours] = useState(24);
 
@@ -152,15 +153,15 @@ function ApiStats() {
     tooltip: { trigger: 'axis' },
     legend: { data: ['请求数', '错误数', '平均响应(ms)'], bottom: 0 },
     grid: { left: 50, right: 50, top: 10, bottom: 40 },
-    xAxis: { type: 'category', data: data.trend.map((t: any) => new Date(t.hour_start).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })) },
+    xAxis: { type: 'category', data: data.trend.map((t: { hour_start: string; requests: string; errors: string; avg_ms: string }) => new Date(t.hour_start).toLocaleString('zh-CN', { month: '2-digit', day: '2-digit', hour: '2-digit', minute: '2-digit' })) },
     yAxis: [
       { type: 'value', name: '请求数', position: 'left' },
       { type: 'value', name: 'ms', position: 'right' },
     ],
     series: [
-      { name: '请求数', type: 'bar', data: data.trend.map((t: any) => parseInt(t.requests)), itemStyle: { color: '#1677ff' } },
-      { name: '错误数', type: 'bar', data: data.trend.map((t: any) => parseInt(t.errors)), itemStyle: { color: '#ff4d4f' } },
-      { name: '平均响应(ms)', type: 'line', yAxisIndex: 1, data: data.trend.map((t: any) => parseFloat(t.avg_ms)), smooth: true, color: '#faad14' },
+      { name: '请求数', type: 'bar', data: data.trend.map((t: { hour_start: string; requests: string; errors: string; avg_ms: string }) => parseInt(t.requests)), itemStyle: { color: '#1677ff' } },
+      { name: '错误数', type: 'bar', data: data.trend.map((t: { hour_start: string; requests: string; errors: string; avg_ms: string }) => parseInt(t.errors)), itemStyle: { color: '#ff4d4f' } },
+      { name: '平均响应(ms)', type: 'line', yAxisIndex: 1, data: data.trend.map((t: { hour_start: string; requests: string; errors: string; avg_ms: string }) => parseFloat(t.avg_ms)), smooth: true, color: '#faad14' },
     ],
   } : null;
 
@@ -168,13 +169,13 @@ function ApiStats() {
     <div>
       <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
         <Col xs={12} sm={6}>
-          <Card size="small"><Statistic title="24h总请求" value={parseInt(data.errorRate?.total) || 0} prefix={<ApiOutlined />} /></Card>
+          <Card size="small"><Statistic title="24h总请求" value={parseInt(data.errorRate?.total ?? '0') || 0} prefix={<ApiOutlined />} /></Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card size="small"><Statistic title="24h错误" value={parseInt(data.errorRate?.errors) || 0} valueStyle={{ color: parseInt(data.errorRate?.errors) > 0 ? 'var(--danger)' : 'var(--success)' }} /></Card>
+          <Card size="small"><Statistic title="24h错误" value={parseInt(data.errorRate?.errors ?? '0') || 0} valueStyle={{ color: parseInt(data.errorRate?.errors ?? '0') > 0 ? 'var(--danger)' : 'var(--success)' }} /></Card>
         </Col>
         <Col xs={12} sm={6}>
-          <Card size="small"><Statistic title="错误率" value={parseFloat(data.errorRate?.error_rate) || 0} suffix="%" valueStyle={{ color: parseFloat(data.errorRate?.error_rate) > 5 ? 'var(--danger)' : 'var(--success)' }} /></Card>
+          <Card size="small"><Statistic title="错误率" value={parseFloat(data.errorRate?.error_rate ?? '0') || 0} suffix="%" valueStyle={{ color: parseFloat(data.errorRate?.error_rate ?? '0') > 5 ? 'var(--danger)' : 'var(--success)' }} /></Card>
         </Col>
         <Col xs={12} sm={6}>
           <Select value={hours} onChange={setHours} style={{ width: '100%' }}
@@ -189,16 +190,16 @@ function ApiStats() {
       )}
 
       <Card size="small" title="接口详情 (按请求量排序)">
-        <Table dataSource={data.endpoints} rowKey={(r: any) => `${r.method}_${r.endpoint}`} size="small" pagination={{ pageSize: 15 }}
+        <Table dataSource={data.endpoints} rowKey={(r: ApiEndpointStat) => `${r.method}_${r.endpoint}`} size="small" pagination={{ pageSize: 15 }}
           columns={[
-            { title: '接口', dataIndex: 'endpoint', ellipsis: true, render: (v: string, r: any) => (
+            { title: '接口', dataIndex: 'endpoint', ellipsis: true, render: (v: string, r: ApiEndpointStat) => (
               <Space>
                 <Tag color={r.method === 'GET' ? 'blue' : r.method === 'POST' ? 'green' : 'orange'} style={{ margin: 0, fontSize: 10 }}>{r.method}</Tag>
                 <span style={{ fontSize: 12 }}>{v}</span>
                 {r.live && <Tag color="processing" style={{ fontSize: 9 }}>实时</Tag>}
               </Space>
             )},
-            { title: '请求数', dataIndex: 'total_requests', width: 90, sorter: (a: any, b: any) => a.total_requests - b.total_requests, render: (v: number) => (parseInt(String(v)) || 0).toLocaleString() },
+            { title: '请求数', dataIndex: 'total_requests', width: 90, sorter: (a: ApiEndpointStat, b: ApiEndpointStat) => Number(a.total_requests) - Number(b.total_requests), render: (v: number) => (parseInt(String(v)) || 0).toLocaleString() },
             { title: '错误数', dataIndex: 'total_errors', width: 80, render: (v: number) => <span style={{ color: parseInt(String(v)) > 0 ? 'var(--danger)' : undefined }}>{parseInt(String(v)) || 0}</span> },
             { title: '平均响应', dataIndex: 'avg_ms', width: 100, render: (v: number) => <span style={{ color: parseFloat(String(v)) > 1000 ? 'var(--danger)' : parseFloat(String(v)) > 500 ? 'var(--warning)' : undefined }}>{parseFloat(String(v)) || 0}ms</span> },
             { title: 'P95', dataIndex: 'p95_ms', width: 100, render: (v: number) => `${parseFloat(String(v)) || 0}ms` },
@@ -212,13 +213,13 @@ function ApiStats() {
 
 // Alert rules component
 function AlertManagement() {
-  const [rules, setRules] = useState<any[]>([]);
-  const [history, setHistory] = useState<any[]>([]);
-  const [historyStats, setHistoryStats] = useState<any>(null);
+  const [rules, setRules] = useState<AlertRule[]>([]);
+  const [history, setHistory] = useState<AlertHistoryItem[]>([]);
+  const [historyStats, setHistoryStats] = useState<AlertHistoryResponse['stats']>(null);
   const [loading, setLoading] = useState(true);
   const [historyLoading, setHistoryLoading] = useState(true);
   const [modalOpen, setModalOpen] = useState(false);
-  const [editingRule, setEditingRule] = useState<any>(null);
+  const [editingRule, setEditingRule] = useState<AlertRule | null>(null);
   const [form] = Form.useForm();
 
   const fetchRules = useCallback(async () => {
@@ -249,7 +250,7 @@ function AlertManagement() {
       setEditingRule(null);
       form.resetFields();
       fetchRules();
-    } catch (err: any) { if (err.message) message.error(err.message); }
+    } catch (err) { if (err instanceof Error && err.message) message.error(err.message); }
   };
 
   const handleDelete = async (id: number) => {
@@ -273,10 +274,10 @@ function AlertManagement() {
     <div>
       {historyStats && (
         <Row gutter={[12, 12]} style={{ marginBottom: 16 }}>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="触发中" value={parseInt(historyStats.firing_count) || 0} valueStyle={{ color: 'var(--danger)' }} prefix={<AlertOutlined />} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="已解决" value={parseInt(historyStats.resolved_count) || 0} valueStyle={{ color: 'var(--success)' }} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="严重" value={parseInt(historyStats.critical_count) || 0} valueStyle={{ color: 'var(--danger)' }} /></Card></Col>
-          <Col xs={12} sm={6}><Card size="small"><Statistic title="24h告警" value={parseInt(historyStats.last_24h) || 0} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="触发中" value={parseInt(String(historyStats.firing_count ?? '0')) || 0} valueStyle={{ color: 'var(--danger)' }} prefix={<AlertOutlined />} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="已解决" value={parseInt(String(historyStats.resolved_count ?? '0')) || 0} valueStyle={{ color: 'var(--success)' }} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="严重" value={parseInt(String(historyStats.critical_count ?? '0')) || 0} valueStyle={{ color: 'var(--danger)' }} /></Card></Col>
+          <Col xs={12} sm={6}><Card size="small"><Statistic title="24h告警" value={parseInt(String(historyStats.last_24h ?? '0')) || 0} /></Card></Col>
         </Row>
       )}
 
@@ -293,10 +294,10 @@ function AlertManagement() {
                 columns={[
                   { title: '规则名称', dataIndex: 'name', ellipsis: true },
                   { title: '指标', dataIndex: 'metric', width: 120, render: (v: string) => metricLabels[v] || v },
-                  { title: '条件', key: 'condition', width: 150, render: (_: any, r: any) => `${metricLabels[r.metric] || r.metric} ${r.operator} ${r.threshold}` },
+                  { title: '条件', key: 'condition', width: 150, render: (_: unknown, r: AlertRule) => `${metricLabels[r.metric] || r.metric} ${r.operator} ${r.threshold}` },
                   { title: '严重级别', dataIndex: 'severity', width: 90, render: (v: string) => <Tag color={severityColors[v] || 'default'}>{v}</Tag> },
                   { title: '状态', dataIndex: 'enabled', width: 80, render: (v: boolean) => <Badge status={v ? 'success' : 'default'} text={v ? '启用' : '禁用'} /> },
-                  { title: '操作', width: 120, render: (_: any, r: any) => (
+                  { title: '操作', width: 120, render: (_: unknown, r: AlertRule) => (
                     <Space>
                       <Button size="small" icon={<EditOutlined />} onClick={() => { setEditingRule(r); form.setFieldsValue(r); setModalOpen(true); }} />
                       <Popconfirm title="确定删除？" onConfirm={() => handleDelete(r.id)}>
@@ -327,7 +328,7 @@ function AlertManagement() {
                   { title: '阈值', dataIndex: 'threshold', width: 80, render: (v: number) => parseFloat(String(v)) || 0 },
                   { title: '级别', dataIndex: 'severity', width: 80, render: (v: string) => <Tag color={severityColors[v] || 'default'}>{v}</Tag> },
                   { title: '状态', dataIndex: 'status', width: 80, render: (v: string) => <Badge status={v === 'firing' ? 'error' : 'success'} text={v === 'firing' ? '触发中' : '已解决'} /> },
-                  { title: '操作', width: 100, render: (_: any, r: any) => r.status === 'firing' ?
+                  { title: '操作', width: 100, render: (_: unknown, r: AlertHistoryItem) => r.status === 'firing' ?
                     <Button size="small" type="primary" onClick={() => handleResolve(r.id)}>解决</Button> : '-' },
                 ]}
               />
@@ -378,7 +379,7 @@ function AlertManagement() {
 
 // Database details component
 function DBDetails() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<DbDetailsResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
@@ -446,7 +447,7 @@ function DBDetails() {
 
       <Col xs={24} lg={12}>
         <Card title={<><HddOutlined /> 索引大小</>} size="small">
-          <Table dataSource={data.indexSizes} rowKey={(r: any) => `${r.table_name}_${r.index_name}`} size="small" pagination={{ pageSize: 10 }}
+          <Table dataSource={data.indexSizes} rowKey={(r: IndexSizeItem) => `${r.table_name}_${r.index_name}`} size="small" pagination={{ pageSize: 10 }}
             columns={[
               { title: '索引名', dataIndex: 'index_name', ellipsis: true },
               { title: '表名', dataIndex: 'table_name', ellipsis: true },
@@ -472,7 +473,7 @@ function DBDetails() {
       <Col xs={24}>
         <Card title="关键配置参数" size="small">
           <Row gutter={[16, 8]}>
-            {data.config?.map((item: any) => (
+            {data.config?.map((item: DbConfigItem) => (
               <Col xs={12} sm={8} md={6} key={item.name}>
                 <Statistic title={item.name} value={item.unit ? `${item.setting} ${item.unit}` : item.setting} valueStyle={{ fontSize: 14 }} />
               </Col>
@@ -487,7 +488,7 @@ function DBDetails() {
 // Table space component
 function TableSpace() {
   const { isDark } = useTheme();
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<TableSpaceResponse & { totalDatabaseSizeFormatted?: string } | null>(null);
   const [loading, setLoading] = useState(true);
 
   useEffect(() => {
@@ -502,7 +503,7 @@ function TableSpace() {
     legend: { type: 'scroll', bottom: 0, textStyle: { fontSize: 11 } },
     series: [{
       type: 'pie', radius: ['35%', '65%'], center: ['50%', '45%'],
-      data: data.tables?.slice(0, 10).map((t: any) => ({ name: t.table_name, value: t.total_bytes })),
+      data: data.tables?.slice(0, 10).map((t: TableSpaceItem) => ({ name: t.table_name, value: t.total_bytes })),
       label: { formatter: '{b}\n{d}%', fontSize: 10 },
       emphasis: { itemStyle: { shadowBlur: 10, shadowOffsetX: 0, shadowColor: 'rgba(0, 0, 0, 0.5)' } },
     }],
@@ -513,9 +514,9 @@ function TableSpace() {
       <Row gutter={[16, 16]} style={{ marginBottom: 16 }}>
         <Col xs={12} sm={6}><Card size="small"><Statistic title="数据库总大小" value={data.totalDatabaseSizeFormatted} prefix={<HddOutlined />} /></Card></Col>
         <Col xs={12} sm={6}><Card size="small"><Statistic title="表数量" value={data.tables?.length || 0} /></Card></Col>
-        <Col xs={12} sm={6}><Card size="small"><Statistic title="总行数" value={data.tables?.reduce((s: number, t: any) => s + (t.row_count || 0), 0).toLocaleString()} /></Card></Col>
-        <Col xs={12} sm={6}><Card size="small"><Statistic title="总死行" value={data.tables?.reduce((s: number, t: any) => s + (t.dead_rows || 0), 0).toLocaleString()}
-          valueStyle={{ color: data.tables?.reduce((s: number, t: any) => s + (t.dead_rows || 0), 0) > 10000 ? 'var(--danger)' : undefined }} /></Card></Col>
+        <Col xs={12} sm={6}><Card size="small"><Statistic title="总行数" value={data.tables?.reduce((s: number, t: TableSpaceItem) => s + (Number(t.row_count) || 0), 0).toLocaleString()} /></Card></Col>
+        <Col xs={12} sm={6}><Card size="small"><Statistic title="总死行" value={data.tables?.reduce((s: number, t: TableSpaceItem) => s + (Number(t.dead_rows) || 0), 0).toLocaleString()}
+          valueStyle={{ color: data.tables?.reduce((s: number, t: TableSpaceItem) => s + (Number(t.dead_rows) || 0), 0) > 10000 ? 'var(--danger)' : undefined }} /></Card></Col>
       </Row>
 
       <Row gutter={[16, 16]}>
@@ -544,7 +545,7 @@ function TableSpace() {
 
 // Log viewer component
 function LogViewer() {
-  const [logs, setLogs] = useState<any[]>([]);
+  const [logs, setLogs] = useState<AdminLogEntry[]>([]);
   const [loading, setLoading] = useState(false);
   const [level, setLevel] = useState<string>('');
   const [keyword, setKeyword] = useState('');
@@ -667,7 +668,7 @@ function SystemSettings() {
         columns={[
           { title: '配置项', dataIndex: 'key', width: 200, render: (v: string) => configLabels[v] || v },
           { title: '说明', dataIndex: 'description', ellipsis: true },
-          { title: '当前值', dataIndex: 'value', width: 200, render: (v: string, r: any) => {
+          { title: '当前值', dataIndex: 'value', width: 200, render: (v: string, r: { key: string; value: string }) => {
             if (r.key === 'registration_enabled') {
               return <Switch checked={v === 'true'} onChange={(checked) => handleUpdate(r.key, String(checked))} loading={saving} />;
             }
@@ -690,7 +691,7 @@ function formatDuration(seconds: number): string {
 
 // Server resources component
 function ServerResources() {
-  const [data, setData] = useState<any>(null);
+  const [data, setData] = useState<ServerResourcesResponse | null>(null);
   const [loading, setLoading] = useState(true);
 
   const fetchData = async () => {
@@ -772,7 +773,7 @@ function ServerResources() {
 
       <Col xs={24} md={12}>
         <Card title="磁盘使用" size="small">
-          {data.disks?.map((disk: any, idx: number) => {
+          {data.disks?.map((disk: DiskInfo, idx: number) => {
             const percent = parseInt(disk.usePercent) || 0;
             return (
               <div key={idx} style={{ marginBottom: 12 }}>
@@ -823,7 +824,7 @@ function ServerResources() {
             columns={[
               { title: 'PID', dataIndex: 'pid', width: 70 },
               { title: '用户', dataIndex: 'user', width: 80 },
-              { title: 'CPU%', dataIndex: 'cpu', width: 70, sorter: (a: any, b: any) => a.cpu - b.cpu, render: (v: number) => <span style={{ color: v > 50 ? 'var(--danger)' : v > 20 ? 'var(--warning)' : undefined }}>{v}%</span> },
+              { title: 'CPU%', dataIndex: 'cpu', width: 70, sorter: (a: ServerProcess, b: ServerProcess) => a.cpu - b.cpu, render: (v: number) => <span style={{ color: v > 50 ? 'var(--danger)' : v > 20 ? 'var(--warning)' : undefined }}>{v}%</span> },
               { title: '内存%', dataIndex: 'mem', width: 70, render: (v: number) => `${v}%` },
               { title: 'RSS', dataIndex: 'rss', width: 80 },
               { title: '命令', dataIndex: 'command', ellipsis: true },
@@ -837,11 +838,11 @@ function ServerResources() {
 
 // Main SystemMonitor page
 export default function SystemMonitor() {
-  const [metrics, setMetrics] = useState<any>(null);
+  const [metrics, setMetrics] = useState<SystemMetricsResponse | null>(null);
   const [loading, setLoading] = useState(true);
   const [chartData, setChartData] = useState<{ timestamp: number; qps: number; cacheHit: number; connections: number; slowQueries: number }[]>([]);
   const [autoRefresh, setAutoRefresh] = useState(true);
-  const timerRef = useRef<any>(null);
+  const timerRef = useRef<ReturnType<typeof setInterval> | null>(null);
 
   const fetchMetrics = useCallback(async () => {
     try {

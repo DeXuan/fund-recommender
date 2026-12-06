@@ -1,5 +1,5 @@
 import type { PortfolioSummary, FundRecord, DcaPlan, Transaction, ReturnsMapResponse, SellResponse, ImportResponse, Fund, User, IndustryAnalysis, HS300Analysis, IndustryRecommendation, BatchPlan, RiskProfile, DCAInput, DCAOutput, StockPickResult } from '../types';
-import type { FundListResponse, CapitalFlowResponse, StatusResponse, GoldFundStats, ValuationTrendResponse, FundCompareResponse, FeeAnalysisResponse, IndustryAllocationResponse, PerformanceAttributionResponse, AssetAccount, AssetAccountsSummaryResponse, WatchlistItem, NewsStatsResponse, AdminUserStatsResponse, AdminNote, AuditLog, AlertRule, ApiStatsResponse, SystemEvent, PortfolioOptimizationResponse, MarketOverviewResponse, QuantPicksResponse, Screener, PickHistoryItem, SavedPortfolio, SubscriptionPlansResponse, SubscriptionOrdersResponse, ValuationCenterItem, IndexValuationTrendResponse, CmbProductNavHistoryResponse, SP500AnalysisResponse, SystemMetricsResponse, AdminLogsResponse, AlertHistoryResponse, CorrelationResponse, NewsListResponse, PersonalNewsResponse, MarketEventsResponse, AdminSubscriptionsResponse, LoginLogsResponse, PickHistoryListResponse, FundCompareAnalyzeResponse, FundComparePremiumResponse } from '../types/api';
+import type { FundListResponse, CapitalFlowResponse, StatusResponse, GoldFundStats, ValuationTrendResponse, FundCompareResponse, FeeAnalysisResponse, IndustryAllocationResponse, PerformanceAttributionResponse, AssetAccount, AssetAccountsSummaryResponse, WatchlistItem, NewsStatsResponse, AdminUserStatsResponse, AdminNote, AuditLog, AlertRule, SystemEvent, PortfolioOptimizationResponse, MarketOverviewResponse, QuantPicksResponse, Screener, PickHistoryItem, SavedPortfolio, SubscriptionPlansResponse, SubscriptionOrdersResponse, ValuationCenterItem, IndexValuationTrendResponse, CmbProductNavHistoryResponse, SP500AnalysisResponse, SystemMetricsResponse, AdminLogsResponse, AlertHistoryResponse, CorrelationResponse, NewsListResponse, PersonalNewsResponse, MarketEventsResponse, AdminSubscriptionsResponse, LoginLogsResponse, PickHistoryListResponse, FundCompareAnalyzeResponse, FundComparePremiumResponse, HealthCheckResponse, ApiStatsLiveResponse, TableSpaceResponse, DbDetailsResponse, ServerResourcesResponse, OnlineUsersResponse, UserDetailData } from '../types/api';
 
 // Capacitor 环境使用绝对地址，Web 环境使用相对路径
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
@@ -642,7 +642,7 @@ export const adminApi = {
     return fetchApi<any>(`/admin/users?${query.toString()}`);
   },
   getUserStats: () => fetchApi<AdminUserStatsResponse>('/admin/users/stats'),
-  getUserDetail: (id: number) => fetchApi<User>(`/admin/users/${id}`),
+  getUserDetail: (id: number) => fetchApi<UserDetailData>(`/admin/users/${id}`),
   editUser: (id: number, data: { nickname?: string; avatar_url?: string }) =>
     fetchApi<{ success: boolean; message: string }>(`/admin/users/${id}`, { method: 'PUT', body: JSON.stringify(data) }),
   // VIP management
@@ -695,7 +695,7 @@ export const adminApi = {
   },
 
   // Online users
-  getOnlineUsers: () => fetchApi<Record<string, unknown>>('/admin/online-users'),
+  getOnlineUsers: () => fetchApi<OnlineUsersResponse>('/admin/online-users'),
 
   // Audit logs
   getAuditLogs: (params?: { action?: string; admin_id?: number; page?: number; pageSize?: number }) => {
@@ -722,10 +722,10 @@ export const adminApi = {
   resolveAlert: (id: number) => fetchApi<{ success: boolean }>(`/admin/alerts/history/${id}/resolve`, { method: 'POST' }),
 
   // API stats
-  getApiStats: (hours?: number) => fetchApi<ApiStatsResponse>(`/admin/api-stats${hours ? `?hours=${hours}` : ''}`),
+  getApiStats: (hours?: number) => fetchApi<ApiStatsLiveResponse>(`/admin/api-stats${hours ? `?hours=${hours}` : ''}`),
 
   // Health check
-  getHealthCheck: () => fetchApi<Record<string, unknown>>('/admin/health-check'),
+  getHealthCheck: () => fetchApi<HealthCheckResponse>('/admin/health-check'),
 
   // System events
   getSystemEvents: (params?: { type?: string; page?: number; pageSize?: number }) => {
@@ -736,9 +736,9 @@ export const adminApi = {
 
   // System monitoring
   getMetrics: () => fetchApi<SystemMetricsResponse>('/admin/metrics'),
-  getServerResources: () => fetchApi<Record<string, unknown>>('/admin/server-resources'),
-  getDbDetails: () => fetchApi<Record<string, unknown>>('/admin/db-details'),
-  getTableSpace: () => fetchApi<Record<string, unknown>>('/admin/table-space'),
+  getServerResources: () => fetchApi<ServerResourcesResponse>('/admin/server-resources'),
+  getDbDetails: () => fetchApi<DbDetailsResponse>('/admin/db-details'),
+  getTableSpace: () => fetchApi<TableSpaceResponse>('/admin/table-space'),
   getLogs: (params?: { level?: string; keyword?: string; page?: number; pageSize?: number }) => {
     const query = new URLSearchParams();
     if (params) Object.entries(params).forEach(([k, v]) => { if (v !== undefined && v !== '') query.append(k, String(v)); });

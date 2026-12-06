@@ -31,10 +31,22 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.8';
+const APP_VERSION = '1.4.9';
 const APP_BUILD = '20261206';
 
 const changelog = [
+  {
+    version: 'v1.4.9',
+    date: '2026-12-06',
+    tag: 'latest' as const,
+    color: 'blue',
+    items: [
+      '代码质量专项：Admin 监控页面全量类型化，any 从 508 削减到 436',
+      'SystemMonitor（30→0）/ UserManagement（28→0）替换 any，新增 14 个监控 DTO',
+      '一次性诊断脚本归档 scripts/oneoff/；质量棘轮收紧 650 → 578',
+      'getUserDetail 等 7 个 API 方法改用实测响应形状的具体类型',
+    ],
+  },
   {
     version: 'v1.4.8',
     date: '2026-12-06',
