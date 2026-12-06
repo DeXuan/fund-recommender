@@ -16,7 +16,9 @@ router.get('/api/cmb-products', handler(async () => {
   const pool = getPool();
 
   const prodResult = await pool.query(
-    `SELECT product_code, product_name, risk_level, product_status, investment_period, nav, nav_date, return_1m, return_3m, return_6m, return_1y, updated_at
+    `SELECT product_code, product_name, risk_level, product_status, investment_period, redeem_rule, status_tags,
+            return_1m_snapshot, return_3m_snapshot,
+            nav, nav_date, return_1m, return_3m, return_6m, return_1y, updated_at
      FROM cmb_products ORDER BY product_code`
   );
 
@@ -40,16 +42,28 @@ router.get('/api/cmb-products', handler(async () => {
     const navDate = nav.nav_date
       ? (nav.nav_date instanceof Date ? nav.nav_date.toISOString().slice(0, 10) : nav.nav_date)
       : (r.nav_date instanceof Date ? r.nav_date.toISOString().slice(0, 10) : (r.nav_date || null));
-    const return1m = nav.return_1m_annualized ? parseFloat(nav.return_1m_annualized) : (r.return_1m ? parseFloat(r.return_1m) : null);
-    const return3m = nav.return_3m_annualized ? parseFloat(nav.return_3m_annualized) : (r.return_3m ? parseFloat(r.return_3m) : null);
+    // 近1月/近3月年化优先取自选清单快照（招行 App 展示值），无快照时用净值历史计算值
+    const return1m = r.return_1m_snapshot != null
+      ? parseFloat(r.return_1m_snapshot)
+      : (nav.return_1m_annualized ? parseFloat(nav.return_1m_annualized) : (r.return_1m ? parseFloat(r.return_1m) : null));
+    const return3m = r.return_3m_snapshot != null
+      ? parseFloat(r.return_3m_snapshot)
+      : (nav.return_3m_annualized ? parseFloat(nav.return_3m_annualized) : (r.return_3m ? parseFloat(r.return_3m) : null));
     const return6m = nav.return_6m_annualized ? parseFloat(nav.return_6m_annualized) : (r.return_6m ? parseFloat(r.return_6m) : null);
     const returnYtd = nav.return_ytd_annualized ? parseFloat(nav.return_ytd_annualized) : null;
     const returnSince = nav.return_since_annualized ? parseFloat(nav.return_since_annualized) : (r.return_1y ? parseFloat(r.return_1y) : null);
 
+    const tags = (r.status_tags || '').split(',').filter(Boolean);
+    // 抓取详情拿不到状态时，用自选清单标签兜底（持有中/已售罄）
+    const productStatus = r.product_status
+      || (tags.includes('持有') ? '持有中' : (tags.includes('已售罄') ? '已售罄' : ''));
+
     return {
       product_code: code, product_name: r.product_name,
-      risk_level: r.risk_level || '', product_status: r.product_status || '',
+      risk_level: r.risk_level || '', product_status: productStatus,
       investment_period: r.investment_period || '',
+      redeem_rule: r.redeem_rule || '',
+      status_tags: tags,
       unit_nav: unitNav, nav_date: navDate,
       return_1m: return1m, return_3m: return3m, return_6m: return6m,
       return_ytd: returnYtd, return_since: returnSince,

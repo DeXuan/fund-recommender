@@ -18,6 +18,8 @@ interface CMBProduct {
   risk_level: string;
   product_status: string;
   investment_period: string;
+  redeem_rule: string;
+  status_tags: string[];
   unit_nav: number | null;
   nav_date: string | null;
   return_1m: number | null;
@@ -30,8 +32,18 @@ interface CMBProduct {
 
 const statusColor: Record<string, string> = {
   '存续': 'green', '正常': 'green', '封闭期': 'orange', '开放期': 'blue',
-  '已到期': 'red', '募集中': 'cyan',
+  '已到期': 'red', '募集中': 'cyan', '持有中': 'green', '已售罄': 'red',
 };
+
+// 自选清单状态标签配色：持有/已售罄是状态，历史正收益/人气是营销标签
+function statusTagColor(tag: string): string {
+  if (tag === '持有') return 'green';
+  if (tag === '已售罄') return 'red';
+  if (tag.startsWith('历史')) return 'blue';
+  if (tag.startsWith('超') || tag.startsWith('近一周')) return 'purple';
+  if (tag === '稳利严选短债') return 'cyan';
+  return 'default';
+}
 
 function formatReturnNode(val: number | null): React.ReactNode {
   if (val === null || val === undefined) return <Text type="secondary">-</Text>;
@@ -82,19 +94,46 @@ const personalColumns: ColumnsType<CMBProduct> = [
     ),
   },
   {
+    title: '赎回规则',
+    dataIndex: 'redeem_rule',
+    key: 'redeem_rule',
+    width: 150,
+    ellipsis: true,
+    render: (rule: string) => rule ? (
+      <Tooltip title={rule}>
+        <Text style={{ fontSize: 12 }}>{rule}</Text>
+      </Tooltip>
+    ) : <Text type="secondary">-</Text>,
+  },
+  {
     title: '产品状态',
     dataIndex: 'product_status',
     key: 'product_status',
     width: 90,
     align: 'center',
     render: (status: string) => {
-      const icon = status === '存续' || status === '正常'
+      const icon = status === '存续' || status === '正常' || status === '持有中'
         ? <CheckCircleOutlined />
         : status === '封闭期'
           ? <PauseCircleOutlined />
           : <ClockCircleOutlined />;
       return <Tag icon={icon} color={statusColor[status] || 'default'}>{status || '-'}</Tag>;
     },
+  },
+  {
+    title: '状态标签',
+    dataIndex: 'status_tags',
+    key: 'status_tags',
+    width: 220,
+    render: (tags: string[]) => (tags && tags.length ? (
+      <Space size={4} wrap>
+        {tags.map((t) => (
+          <Tag key={t} color={statusTagColor(t)} style={{ fontSize: 11, margin: 0 }}>
+            {t}
+          </Tag>
+        ))}
+      </Space>
+    ) : <Text type="secondary">-</Text>),
   },
   {
     title: '最新净值',
@@ -110,7 +149,7 @@ const personalColumns: ColumnsType<CMBProduct> = [
     ) : <Text type="secondary">-</Text>,
   },
   {
-    title: '近1月',
+    title: '近1月年化',
     dataIndex: 'return_1m',
     key: 'return_1m',
     width: 100,
@@ -120,7 +159,7 @@ const personalColumns: ColumnsType<CMBProduct> = [
     render: formatReturnNode,
   },
   {
-    title: '近3月',
+    title: '近3月年化',
     dataIndex: 'return_3m',
     key: 'return_3m',
     width: 100,
@@ -129,7 +168,7 @@ const personalColumns: ColumnsType<CMBProduct> = [
     render: formatReturnNode,
   },
   {
-    title: '近6月',
+    title: '近6月年化',
     dataIndex: 'return_6m',
     key: 'return_6m',
     width: 100,
@@ -138,7 +177,7 @@ const personalColumns: ColumnsType<CMBProduct> = [
     render: formatReturnNode,
   },
   {
-    title: '今年以来',
+    title: '今年以来年化',
     dataIndex: 'return_ytd',
     key: 'return_ytd',
     width: 100,
@@ -147,7 +186,7 @@ const personalColumns: ColumnsType<CMBProduct> = [
     render: formatReturnNode,
   },
   {
-    title: '成立以来',
+    title: '成立以来年化',
     dataIndex: 'return_since',
     key: 'return_since',
     width: 100,
@@ -283,7 +322,7 @@ export default function CMBProducts() {
           rowKey="product_code"
           loading={personalLoading}
           pagination={false}
-          scroll={{ x: 1200 }}
+          scroll={{ x: 1600 }}
           size="middle"
         />
       </Card>

@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.3-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.4-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -377,6 +377,7 @@ ALLOWED_ORIGINS=...,http://localhost,https://localhost
 | `node scripts/update-qdii-funds.cjs` | QDII 净值（T+2 慢更新） | 每交易日 09:32（内置定时） |
 | `node scripts/sync-eastmoney-funds.cjs` | 东方财富基金列表同步 | 每周 |
 | `python3 scripts/update-cmb-nav-session.py --days 60` | 招行理财产品净值（官方 JSON 接口） | 每周一 10:30（已内置定时） |
+| `node scripts/import-cmb-holdings.cjs` | 招行自选清单（赎回规则/状态标签/1m·3m快照） | 清单变更时 |
 | `node scripts/sync-cmb-holdings.cjs` | 招行理财持仓估值同步（净值落库后执行） | 紧随净值更新 |
 
 ### 净值更新时间的坑（重要）
@@ -405,6 +406,16 @@ sha1 → md5 生成 `sign` 参数，否则 403。签名逻辑在 `server/news-fe
 元素缺失就会在 `next_link.click()` 处静默卡死（曾卡住 10 分钟以上无输出）。新脚本单产品
 请求失败只影响该产品，不会阻塞整个流程。
 
+**Playwright 浏览器版本回退：** playwright 库升级后会要求特定版本的
+`chromium_headless_shell`（如 1208），服务器上未必装过；硬依赖默认路径会让每周任务在
+`launch()` 处直接失败。脚本的 `resolve_chromium_executable()` 会按
+`PLAYWRIGHT_CHROMIUM_EXECUTABLE` → 缓存目录中已安装版本回退，无需每次下载。
+
+**自选清单：** `scripts/cmb_holdings_snapshot.json` 是产品名/赎回规则/状态标签/
+近1月·近3月年化收益的单一数据源，改动后运行 `node scripts/import-cmb-holdings.cjs`。
+净值、净值日期、风险等级由抓取脚本维护，导入不会覆盖。近1月/近3月优先展示清单快照
+（与招行 App 一致），近6月/今年以来/成立以来由净值历史年化计算；区间不足 7 天不年化。
+
 ### 定时任务健康检查（jijin-healthcheck）
 
 `/usr/local/bin/jijin-healthcheck.sh`（cron 每日 11:40，`/etc/cron.d/jijin-healthcheck`）自动检查：
@@ -430,7 +441,9 @@ JIJIN_ALERT_WEBHOOK_TYPE=wecom   # wecom | dingtalk | feishu | serverchan
 > `PYTHON_BIN` → `python3` → `python` 顺序探测。
 
 数据现状核验：`node scripts/check-data-status.cjs`（各表最新日期一目了然）。
-当前生产快照：**6569 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新。
+当前生产快照：**6569 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新；
+招行理财 `cmb_products` 147 个、`cmb_zhaoyin_nav` 3.28 万条 / 300 个产品（最新净值 2026-12-04），
+其中自选清单 96 个产品已补齐赎回规则、状态标签与年化收益。
 
 ## 部署
 

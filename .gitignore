@@ -62,6 +62,8 @@ scripts/*.py
 !scripts/update-cmb-nav-api.py
 scripts/*.json
 scripts/*.csv
+!scripts/target_products.json
+!scripts/cmb_holdings_snapshot.json
 scripts/run_batch*.cmd
 test_*.py
 *.tmp

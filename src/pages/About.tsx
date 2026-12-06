@@ -31,15 +31,27 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.3';
-const APP_BUILD = '20261117';
+const APP_VERSION = '1.4.4';
+const APP_BUILD = '20261206';
 
 const changelog = [
   {
-    version: 'v1.4.3',
-    date: '2026-11-17',
+    version: 'v1.4.4',
+    date: '2026-12-06',
     tag: 'latest' as const,
     color: 'blue',
+    items: [
+      '招商银行持仓理财：补齐 96 个自选产品的赎回规则、状态标签与年化收益',
+      '新增自选清单快照导入（赎回规则/状态标签/近1月·近3月年化），净值抓取全量落库',
+      '修复招行周任务持续失败：Playwright 浏览器版本不匹配 → 自动回退已安装版本',
+      '收益口径改为真正年化（区间涨跌幅 → 年化收益率），不足 7 天不年化',
+      '页面新增「赎回规则」「状态标签」列，收益列改为年化口径',
+    ],
+  },
+  {
+    version: 'v1.4.3',
+    date: '2026-11-17',
+    color: 'default',
     items: [
       '修复财联社新闻源失效（旧接口下线 404）—— 改用带签名的新接口，快讯恢复更新',
       '修复 HS300 基金详情自 6 月起从未更新（每日任务 9:30 必炸）—— 分页包装对象未解包',
