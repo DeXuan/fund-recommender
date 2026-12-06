@@ -102,6 +102,41 @@ def parse_nav_date(text):
         return None
 
 
+def resolve_chromium_executable():
+    """解析可用的 chromium 可执行文件。
+
+    playwright 库升级后会要求特定版本的 chromium_headless_shell（如 1208），
+    服务器上未必装过；硬依赖默认路径会让每周任务以
+    「Executable doesn't exist ...」直接失败（本项目 2026-11 曾因此停更）。
+    这里优先用 PLAYWRIGHT_CHROMIUM_EXECUTABLE 环境变量，否则在 ms-playwright
+    缓存目录里挑一个已安装的版本回退，都找不到时返回 None 交给 playwright 默认逻辑。
+    """
+    explicit = os.environ.get('PLAYWRIGHT_CHROMIUM_EXECUTABLE')
+    if explicit and os.path.exists(explicit):
+        return explicit
+
+    cache = os.path.expanduser('~/.cache/ms-playwright')
+    try:
+        dirs = sorted(
+            (d for d in os.listdir(cache) if d.startswith('chromium_headless_shell-')),
+            reverse=True,
+        )
+    except OSError:
+        return None
+
+    sub_paths = [
+        ('chrome-headless-shell-linux64', 'chrome-headless-shell'),
+        ('chrome-linux64', 'chrome'),
+        ('chrome-linux', 'chrome'),
+    ]
+    for d in dirs:
+        for sub, exe in sub_paths:
+            p = os.path.join(cache, d, sub, exe)
+            if os.path.exists(p):
+                return p
+    return None
+
+
 # 在页面上下文内执行的请求函数：复用从页面真实请求中捕获的鉴权头
 # （appId / timespan / signature / x-b3-*）。
 # 实测 signature 只校验 appId 与 timespan 的配对关系，不绑定具体产品参数，
@@ -285,6 +320,131 @@ def save_to_cmb_products(conn, code, name, latest, detail):
     conn.commit()
 
 
+def find_nav_near_date(history, target_date):
+    """查找最接近目标日期的净值记录（<= target_date 的最后一条）"""
+    best = None
+    for item in history:
+        if item['date'] <= target_date:
+            best = item
+    return best
+
+
+def calc_period_return(current_nav, start_nav):
+    """计算区间涨跌幅: (当前净值 - 起始净值) / 起始净值 * 100"""
+    if not start_nav or not current_nav or start_nav <= 0:
+        return None
+    return round((current_nav - start_nav) / start_nav * 100, 4)
+
+
+def annualize_return(period_return, days):
+    """区间涨跌幅 → 年化收益率: ((1 + r) ^ (365/days) - 1) * 100
+
+    理财 App 展示的「近1月年化」「成立以来年化」都是年化口径。区间不足 7 天时
+    年化会把一天的波动放大成极端值，直接返回 None。
+    """
+    if period_return is None or not days or days < 7:
+        return None
+    base = 1 + period_return / 100.0
+    if base <= 0:
+        return None
+    value = (base ** (365.0 / days) - 1) * 100
+    return round(max(min(value, 9999), -9999), 4)
+
+
+def compute_and_store_period_returns(conn):
+    """计算所有产品的区间涨跌幅并年化存储
+
+    近1月/近3月/近6月按自然日回看（30/90/180 天），取回看日之前的最后一条净值；
+    今年以来取 1 月 1 日前最后一条；成立以来取历史第一条。
+    年化结果写入 cmb_zhaoyin_nav 最新净值日对应行的 *_annualized 字段。
+    """
+    print('=' * 64)
+    print('计算区间涨跌幅')
+    print('=' * 64)
+
+    with conn.cursor() as cur:
+        cur.execute("""
+            SELECT product_code, unit_nav, nav_date
+            FROM cmb_zhaoyin_nav
+            ORDER BY product_code, nav_date
+        """)
+        rows = cur.fetchall()
+
+    history_map = {}
+    for row in rows:
+        code = row[0]
+        if row[1] is None:
+            continue
+        if code not in history_map:
+            history_map[code] = []
+        history_map[code].append({
+            'nav': float(row[1]),
+            'date': row[2].strftime('%Y-%m-%d') if isinstance(row[2], date) else row[2],
+        })
+
+    updated_count = 0
+    with conn.cursor() as cur:
+        for code, history in history_map.items():
+            if len(history) < 2:
+                continue
+
+            latest = history[-1]
+            current_nav = latest['nav']
+            current_date = datetime.strptime(latest['date'], '%Y-%m-%d')
+            current_date_str = latest['date']
+
+            # 近一月 / 近三月 / 近六月 / 今年以来 / 成立以来年化收益率
+            d1m = current_date - timedelta(days=30)
+            nav1m = find_nav_near_date(history, d1m.strftime('%Y-%m-%d'))
+            return1m = annualize_return(
+                calc_period_return(current_nav, nav1m['nav'] if nav1m else None),
+                (current_date - datetime.strptime(nav1m['date'], '%Y-%m-%d')).days if nav1m else None,
+            )
+
+            d3m = current_date - timedelta(days=90)
+            nav3m = find_nav_near_date(history, d3m.strftime('%Y-%m-%d'))
+            return3m = annualize_return(
+                calc_period_return(current_nav, nav3m['nav'] if nav3m else None),
+                (current_date - datetime.strptime(nav3m['date'], '%Y-%m-%d')).days if nav3m else None,
+            )
+
+            d6m = current_date - timedelta(days=180)
+            nav6m = find_nav_near_date(history, d6m.strftime('%Y-%m-%d'))
+            return6m = annualize_return(
+                calc_period_return(current_nav, nav6m['nav'] if nav6m else None),
+                (current_date - datetime.strptime(nav6m['date'], '%Y-%m-%d')).days if nav6m else None,
+            )
+
+            ytd_start = f"{current_date.year}-01-01"
+            nav_ytd = find_nav_near_date(history, ytd_start)
+            return_ytd = annualize_return(
+                calc_period_return(current_nav, nav_ytd['nav'] if nav_ytd else None),
+                (current_date - datetime.strptime(nav_ytd['date'], '%Y-%m-%d')).days if nav_ytd else None,
+            )
+
+            first_nav = history[0]
+            return_since = annualize_return(
+                calc_period_return(current_nav, first_nav['nav']),
+                (current_date - datetime.strptime(first_nav['date'], '%Y-%m-%d')).days,
+            )
+
+            cur.execute("""
+                UPDATE cmb_zhaoyin_nav
+                SET return_1m_annualized = %s,
+                    return_3m_annualized = %s,
+                    return_6m_annualized = %s,
+                    return_ytd_annualized = %s,
+                    return_since_annualized = %s
+                WHERE product_code = %s AND nav_date = %s
+            """, (return1m, return3m, return6m, return_ytd, return_since, code, current_date_str))
+
+            if cur.rowcount > 0:
+                updated_count += 1
+
+    conn.commit()
+    print(f'已更新 {updated_count} 个产品的区间涨跌幅')
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument('--full', action='store_true', help='抓取完整历史')
@@ -308,7 +468,7 @@ def main():
     failed = []
 
     with sync_playwright() as pw:
-        browser = pw.chromium.launch()
+        browser = pw.chromium.launch(executable_path=resolve_chromium_executable())
         page = browser.new_page()
         try:
             auth = capture_auth_headers(page)
@@ -346,6 +506,13 @@ def main():
             time.sleep(0.2)
 
         browser.close()
+
+    # 净值落库后计算近1月/3月/6月/今年以来/成立以来涨跌幅并写回最新净值行
+    if conn and not args.dry_run:
+        try:
+            compute_and_store_period_returns(conn)
+        except Exception as exc:
+            print(f'[WARN] 区间涨跌幅计算失败: {str(exc)[:120]}')
 
     if conn:
         conn.close()

@@ -4,6 +4,24 @@
 
 ## [Unreleased]
 
+## [1.4.4] — 2026-12-06
+
+### Added
+- **招行理财自选清单（96 个产品）** — 新增 `scripts/cmb_holdings_snapshot.json`（产品名/代码/赎回规则/状态标签/近1月·近3月年化），`scripts/import-cmb-holdings.cjs` 导入 `cmb_products`；产品代码同步并入 `scripts/target_products.json`（135 个）。
+- `server/migrations/006_cmb_holdings_snapshot.cjs` — `cmb_products` 增加 `status_tags`、`return_1m_snapshot`、`return_3m_snapshot`；`005` 增加 `redeem_rule`。
+- 前端「招商银行持仓理财」新增「赎回规则」「状态标签」列；收益列标题改为年化口径（近1月年化/近3月年化/近6月年化/今年以来年化/成立以来年化）。
+
+### Fixed
+- **招行理财周任务持续失败（Playwright 浏览器版本不匹配）** — 库升级后要求 `chromium_headless_shell-1208`，服务器只有 `1234`，每周一任务在 `pw.chromium.launch()` 处直接报 `Executable doesn't exist`。新增 `resolve_chromium_executable()`：按 `PLAYWRIGHT_CHROMIUM_EXECUTABLE` → 缓存目录中任一已安装版本回退，实测 96/96 产品抓取成功。
+- **收益率字段名不副实** — `*_annualized` 字段此前存的是区间涨跌幅（简单收益），现按 `((1+r)^(365/days)-1)*100` 真正年化；区间不足 7 天不年化。
+- **近1月/近3月展示值与招行 App 不一致** — 改为优先使用自选清单快照（App 展示年化），无快照时回退净值计算值。
+- **投资期限/产品状态缺失** — 赎回规则推导投资期限（持有7天→7天、每1个月→30天、每日可赎→灵活）；状态缺失时用标签兜底（持有→持有中、已售罄→已售罄）。
+
+### Data
+- 96 个自选产品全量净值抓取成功：写入 15,764 条，96/96 有最新净值（12-01~12-04）；赎回规则 96/96、状态标签 89/96。
+- 截至本次更新：`cmb_products` 147 个、`cmb_zhaoyin_nav` 32,754 条 / 300 个产品，最新净值 2026-12-04。
+- 清单数据修正：丰和90天持有2A 代码按前次清单回填 `133046A`（表格中误写 133049A）；安盈象1M335号/添金30天22A/匠心灵动90天15 空代码分别回填 `ZX040229`/`120083A`/`NY040209`；重复的「悦慧持有90天M」只保留一行。
+
 ## [1.4.3] — 2026-11-17
 
 ### Fixed
