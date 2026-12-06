@@ -31,15 +31,27 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.6';
+const APP_VERSION = '1.4.7';
 const APP_BUILD = '20261206';
 
 const changelog = [
   {
-    version: 'v1.4.6',
+    version: 'v1.4.7',
     date: '2026-12-06',
     tag: 'latest' as const,
     color: 'blue',
+    items: [
+      'QDII 专栏全量刷新：337 只基金净值/收益率/限额/规模/费率更新',
+      'QDII 脚本补齐管理费/托管费/销售服务费与规模、基金经理，每日任务自动维护',
+      '费率缺口修复：管理费为 0 从 71 只降至 0，规模缺口从 65 只降至 2 只',
+      '浮动管理费（接口「特殊%」）显示 "-"，不再误报 0.00%',
+      '页面过滤暂停/场内 ETF 后「全部QDII」显示 286 只',
+    ],
+  },
+  {
+    version: 'v1.4.6',
+    date: '2026-12-06',
+    color: 'default',
     items: [
       '年化口径校准：由复利改为简单年化（区间收益率 × 365 ÷ 天数），与招行 App 一致',
       '近1月 MAE 由 0.021pp 降至 0.005pp（89/91 偏差 ≤0.1pp），113354A 修正为 5.92%',
