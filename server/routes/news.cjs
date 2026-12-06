@@ -23,7 +23,7 @@ router.get('/api/news', handler(async (req) => {
   return {
     items: items.slice(0, safeLimit),
     total: items.length,
-    lastUpdate: news.lastUpdate,
+    lastUpdate: news.lastFetchTime,
     categories: news.categories,
   };
 }));
@@ -35,7 +35,7 @@ router.get('/api/news/stats', handler(async () => {
   return {
     total: (news.items || []).length,
     categories: news.categories,
-    lastUpdate: news.lastUpdate,
+    lastUpdate: news.lastFetchTime,
   };
 }));
 

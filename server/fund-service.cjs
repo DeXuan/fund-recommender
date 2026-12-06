@@ -94,6 +94,10 @@ async function getIndustries() {
   const result = await pool.query(`
     SELECT DISTINCT industry FROM (
       SELECT industry FROM funds
+      WHERE NOT (
+        type LIKE '债券%' OR type LIKE '货币%' OR type = '指数型-固收'
+        OR name LIKE '%纯债%' OR name LIKE '%货币%' OR name LIKE '%债券%'
+      )
       UNION
       (SELECT '易方达' as industry FROM yifangda_funds LIMIT 1)
     ) combined ORDER BY industry
@@ -310,6 +314,11 @@ async function getAllFundsWithNav(filters = {}) {
     -- 过滤非基金数据：仅保留6位数字代码且名称非空（排除银行理财计划/清盘空壳）
     AND code ~ '^[0-9]{6}$'
     AND name IS NOT NULL AND name != ''
+    -- 基金列表不展示债券/货币（固收类）基金
+    AND NOT (
+      type LIKE '债券%' OR type LIKE '货币%' OR type = '指数型-固收'
+      OR name LIKE '%纯债%' OR name LIKE '%货币%' OR name LIKE '%债券%'
+    )
   `;
   const params = [];
   let paramIndex = 1;

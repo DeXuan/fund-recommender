@@ -521,9 +521,24 @@ export interface ValuationCenterItem {
   trend: { pe: number; pb: number; date: string }[];
 }
 
-export interface IndexValuationTrendResponse {
-  data: Array<{ date: string; pe: number | null; pb: number | null; pePercentile?: number | null }>;
+// /market/valuation-trend 实际返回各指数的月度序列数组
+export interface IndexValuationTrendMonth {
+  month: string;
+  pe: number | null;
+  pb: number | null;
+  pe_percentile?: number | null;
+  pb_percentile?: number | null;
 }
+
+export interface IndexValuationTrendEntry {
+  name: string;
+  code: string;
+  current_valuation?: string | null;
+  current_suggestion?: string | null;
+  months: IndexValuationTrendMonth[];
+}
+
+export type IndexValuationTrendResponse = IndexValuationTrendEntry[];
 
 export interface CmbProductNavHistoryResponse {
   product_code: string;

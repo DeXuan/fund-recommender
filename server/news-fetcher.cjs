@@ -406,9 +406,13 @@ async function fetchAllNews() {
 
   const realItems = mergeAndDedupe(clsNews, emNews);
 
-  // 始终包含模拟数据（确保有高质量、与持仓相关的资讯）
-  const mockItems = generateMockNews();
-  const newItems = mergeAndDedupe(mockItems, realItems);
+  // 真实源全部不可用时才用模拟数据兜底（避免虚构新闻混入真实新闻流）
+  let newItems = realItems;
+  if (realItems.length === 0) {
+    logger.warn('[新闻] 真实源不可用，使用模拟数据兜底');
+    newItems = mergeAndDedupe(generateMockNews(), []);
+    for (const item of newItems) item.isMock = true;
+  }
 
   // 基于关键词给每条新闻标注关联行业（供持仓匹配使用）
   for (const item of newItems) {

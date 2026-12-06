@@ -1,4 +1,4 @@
-import { useState, useEffect } from 'react';
+import { useState, useEffect, useMemo } from 'react';
 import { Card, Row, Col, Tag, Spin, Space, Button, Select, Empty } from 'antd';
 import { BarChartOutlined, ReloadOutlined } from '@ant-design/icons';
 import ReactECharts from 'echarts-for-react';
@@ -19,7 +19,7 @@ interface IndexValuation {
   dividendYield: number | null;
   valuation: string | null;
   suggestion: string | null;
-  history: {
+  history?: {
     dataPoints: number;
     peMin: number | null;
     peMax: number | null;
@@ -101,16 +101,42 @@ export default function ValuationCenter() {
   const loadTrend = async (code: string, days: number) => {
     setTrendLoading(true);
     try {
+      // 后端 /market/valuation-trend 返回各指数的月度序列数组：[{ code, months: [{ month, pe, pb }] }]
       const result = await fundApi.getIndexValuationTrend(code, days);
-      setTrendData(result?.data || []);
+      const list = Array.isArray(result) ? result : [];
+      const entry = list.find(x => x.code === code) || list[0];
+      const months = entry?.months || [];
+      setTrendData(
+        months
+          .filter(m => m && m.month)
+          .map(m => ({ date: m.month, pe: m.pe ?? null, pb: m.pb ?? null }))
+      );
     } catch (e) {
       console.error('加载趋势数据失败:', e);
+      setTrendData([]);
     } finally {
       setTrendLoading(false);
     }
   };
 
   const selected = indices.find(i => i.code === selectedCode);
+
+  // 由趋势数据推导历史区间统计（接口不直接返回 history 字段）
+  const historyStats = useMemo(() => {
+    const pes = trendData.map(d => Number(d.pe)).filter(v => Number.isFinite(v) && v > 0);
+    if (pes.length === 0) return null;
+    const pbs = trendData.map(d => Number(d.pb)).filter(v => Number.isFinite(v) && v > 0);
+    const avg = (arr: number[]) => (arr.length ? arr.reduce((s, v) => s + v, 0) / arr.length : null);
+    return {
+      dataPoints: pes.length,
+      peMin: Math.min(...pes),
+      peMax: Math.max(...pes),
+      peAvg: avg(pes),
+      pbMin: pbs.length ? Math.min(...pbs) : null,
+      pbMax: pbs.length ? Math.max(...pbs) : null,
+      pbAvg: avg(pbs),
+    };
+  }, [trendData]);
 
   const getTrendOption = () => {
     if (!trendData.length) return {};
@@ -286,23 +312,23 @@ export default function ValuationCenter() {
               </div>
 
               {/* 历史区间 */}
-              {selected.history.dataPoints > 0 && (
+              {historyStats && historyStats.dataPoints > 0 && (
                 <div style={{ marginTop: 16, padding: 12, background: isDark ? '#111a2c' : '#e6f4ff', borderRadius: 8 }}>
                   <div style={{ fontSize: 12, fontWeight: 600, marginBottom: 8, color: 'var(--primary)' }}>
-                    历史统计（{selected.history.dataPoints}个数据点）
+                    历史统计（{historyStats.dataPoints}个数据点）
                   </div>
                   <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr 1fr', gap: 8, fontSize: 12 }}>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ color: 'var(--text-secondary)' }}>PE最低</div>
-                      <div style={{ fontWeight: 600, color: 'var(--success)' }}>{selected.history.peMin?.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--success)' }}>{historyStats.peMin?.toFixed(1)}</div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ color: 'var(--text-secondary)' }}>PE均值</div>
-                      <div style={{ fontWeight: 600 }}>{selected.history.peAvg?.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600 }}>{historyStats.peAvg?.toFixed(1)}</div>
                     </div>
                     <div style={{ textAlign: 'center' }}>
                       <div style={{ color: 'var(--text-secondary)' }}>PE最高</div>
-                      <div style={{ fontWeight: 600, color: 'var(--danger)' }}>{selected.history.peMax?.toFixed(1)}</div>
+                      <div style={{ fontWeight: 600, color: 'var(--danger)' }}>{historyStats.peMax?.toFixed(1)}</div>
                     </div>
                   </div>
                 </div>
