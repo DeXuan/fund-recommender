@@ -4,6 +4,26 @@
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-07
+
+持续类型化专项（v1.4.9 遗留：StockPicker/FundList 等大文件 436 处 any）。
+
+### Added
+- 新增 12 个选股助手 DTO：RankResponse / RankedFund / FundRatingDetail / StockPickerBacktestResponse / StrategyCompareDetailResponse / DeepAnalysisDetailResponse / DeepAnalysisItem / QuantPickItem / MarketOverviewIndex / MarketOverviewSector 等（从后端路由实测形状）。
+- `GoldFundStats` 类型纠正：原定义（total/byCategory/avgReturn1y）与真实响应（categories/returns/fees/scale/analysis）完全不符，已按实际重写。
+- `MarketOverviewResponse` 修正为 snake_case（`change_percent`/`pe_percentile` 等）——`/stock-picker/market-overview` 与 `/market/indices` 字段命名不同，此前类型定义误导前端。
+
+### Changed
+- StockPicker.tsx：70 → **0** 处 any；chartOptions.tsx：23 → **0**；FundList.tsx：35 → **0**。
+- `src/services/api.ts` 4 个选股方法（rankFunds/backtest/strategyCompare/deepAnalysis）改具体 DTO，移除 4 处 `eslint-disable no-explicit-any`。
+- 修正真实类型错误：`filter(null)` → 条件守卫 useMemo、`rating` 从 string 改为 rating 详情对象、量化精选行类型扁平结构（code/name 非 fund.code）、行业统计表独立行类型。
+- lint 棘轮 578 → **454**；any 436 → **312**（本轮 -124）。
+- 修复跨天测试脆弱性：`updateSectorData` 测试用 UTC 日期断言，但实现用本地日期，UTC/本地跨天时必挂 → 改为同口径本地日期。
+
+### Verified
+- 本地：前端 132/132、后端 256/256、Python 11/11、tsc 干净、lint 0 error（454 基线）、build 通过。
+- 生产全站验收 **13/13**：9 页面渲染无未捕获异常、探活 1.5.0（含 dataFreshness 5 项全 true）、文档 404、QDII/CMB 数据、选股 market-overview snake_case 字段、移动端 4 页无溢出。
+
 ## [1.5.0] — 2026-12-06
 
 第三轮全面自评（10 维度综合 **8.2 / 10**）后的优化与发布版本。

@@ -334,7 +334,7 @@ v1.5.0 新增：
 - 前端行覆盖率 21.0%，仍偏低；后续按模块补测（组合/选股/CMB 路由）
 - `npm audit` 在 npmmirror 镜像不可用（镜像未实现 audit 接口），依赖安全扫描需切换到官方 registry
 
-**质量债务基线（棘轮锁定，不随迭代增长）：** 578 条 ESLint 警告（436 条 `no-explicit-any`，v1.4.9 已从 508 削减 72 条：SystemMonitor/UserManagement 全量类型化）。
+**质量债务基线（棘轮锁定，不随迭代增长）：** 454 条 ESLint 警告（312 条 `no-explicit-any`，v1.5.0 从 436 再削减 124 条：StockPicker 70→0、chartOptions 23→0、FundList 35→0，并补 12 个选股 DTO）。
 新增代码不允许提高该基线；存量按模块逐步替换为具体类型。
 
 ## 刷新防白闪（pre-paint）

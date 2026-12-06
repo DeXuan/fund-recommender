@@ -31,10 +31,22 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.9';
+const APP_VERSION = '1.5.0';
 const APP_BUILD = '20261206';
 
 const changelog = [
+  {
+    version: 'v1.5.0',
+    date: '2026-12-07',
+    tag: 'latest' as const,
+    color: 'blue',
+    items: [
+      '类型化专项：选股助手三个核心文件 any 归零（StockPicker 70→0 / chartOptions 23→0 / FundList 35→0）',
+      '新增 12 个选股 DTO；修正 GoldFundStats / MarketOverview 响应类型与真实接口不一致',
+      'ESLint 警告基线 578 → 454（any 436 → 312）',
+      '修复跨天时 sector 日期测试偶发失败；生产全站验收 13/13',
+    ],
+  },
   {
     version: 'v1.4.9',
     date: '2026-12-06',
