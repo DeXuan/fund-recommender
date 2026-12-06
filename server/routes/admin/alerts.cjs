@@ -71,8 +71,8 @@ router.get('/alerts/history', async (req, res) => {
   try {
     const { status, severity, page = 1, pageSize = 50 } = req.query;
     const pool = getPool();
-    let where = [];
-    let params = [];
+    const where = [];
+    const params = [];
     let idx = 1;
     if (status && ['firing', 'resolved'].includes(status)) { where.push(`status = $${idx}`); params.push(status); idx++; }
     if (severity && ['info', 'warning', 'critical'].includes(severity)) { where.push(`severity = $${idx}`); params.push(severity); idx++; }

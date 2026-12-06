@@ -9,8 +9,8 @@ router.get('/audit-logs', async (req, res) => {
     const { action, admin_id, page = 1, pageSize = 50 } = req.query;
     const pool = getPool();
 
-    let where = [];
-    let params = [];
+    const where = [];
+    const params = [];
     let idx = 1;
     if (action) { where.push(`action = $${idx}`); params.push(action); idx++; }
     if (admin_id) { where.push(`admin_id = $${idx}`); params.push(parseInt(admin_id)); idx++; }
@@ -37,8 +37,8 @@ router.get('/login-logs', async (req, res) => {
   try {
     const { user_id, status, page = 1, pageSize = 50 } = req.query;
     const pool = getPool();
-    let where = [];
-    let params = [];
+    const where = [];
+    const params = [];
     let idx = 1;
     if (user_id) { where.push(`l.user_id = $${idx}`); params.push(parseInt(user_id)); idx++; }
     if (status && ['success', 'failed', 'locked'].includes(status)) { where.push(`l.status = $${idx}`); params.push(status); idx++; }

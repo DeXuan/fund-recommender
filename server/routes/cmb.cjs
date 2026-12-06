@@ -11,6 +11,15 @@ const { createHandler } = require('../utils/route-handler.cjs');
 const router = express.Router();
 const handler = createHandler('招行理财');
 
+// 本地时区 YYYY-MM-DD，避免 toISOString() 转为 UTC 导致日期回退一天
+function fmtDate(v) {
+  if (!(v instanceof Date) || isNaN(v.getTime())) return v || null;
+  const y = v.getFullYear();
+  const m = String(v.getMonth() + 1).padStart(2, '0');
+  const d = String(v.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 // 获取招行理财产品列表
 router.get('/api/cmb-products', handler(async () => {
   const pool = getPool();
@@ -39,9 +48,7 @@ router.get('/api/cmb-products', handler(async () => {
     const code = r.product_code;
     const nav = navMap[code] || {};
     const unitNav = nav.unit_nav ? parseFloat(nav.unit_nav) : (r.nav ? parseFloat(r.nav) : null);
-    const navDate = nav.nav_date
-      ? (nav.nav_date instanceof Date ? nav.nav_date.toISOString().slice(0, 10) : nav.nav_date)
-      : (r.nav_date instanceof Date ? r.nav_date.toISOString().slice(0, 10) : (r.nav_date || null));
+    const navDate = fmtDate(nav.nav_date) || fmtDate(r.nav_date);
     // 近1月/近3月年化优先取自选清单快照（招行 App 展示值），无快照时用净值历史计算值
     const return1m = r.return_1m_snapshot != null
       ? parseFloat(r.return_1m_snapshot)
@@ -94,35 +101,42 @@ router.get('/api/cmb-products/lookup/:code', handler(async (req) => {
   return {
     product_code: row.product_code, product_name: row.product_name,
     unit_nav: nav ? parseFloat(nav.unit_nav) : (row.unit_nav ? parseFloat(row.unit_nav) : null),
-    nav_date: nav ? nav.nav_date : row.nav_date,
+    nav_date: fmtDate(nav ? nav.nav_date : row.nav_date),
   };
 }));
+
+// 触发招行净值抓取 + 持仓估值同步（两个手动入口共用）
+function triggerCmbNavUpdate() {
+  const { spawn } = require('child_process');
+  const path = require('path');
+  const { PYTHON_BIN } = require('../utils/python-bin.cjs');
+  const root = path.join(__dirname, '..', '..');
+  // 新脚本走官方 JSON 接口；旧 fetch_cmb_personal_nav.py 会因分页元素缺失静默卡死
+  const scriptPath = path.join(root, 'scripts', 'update-cmb-nav-session.py');
+  const python = spawn(PYTHON_BIN, ['-u', scriptPath, '--days', '60'], {
+    env: { ...process.env }, cwd: root, stdio: 'pipe',
+  });
+  python.stdout.on('data', (data) => logger.info(`[CMB-MANUAL] ${data.toString().trim()}`));
+  python.stderr.on('data', (data) => logger.error(`[CMB-MANUAL] ${data.toString().trim()}`));
+  python.on('close', (code) => {
+    logger.info(`[CMB-MANUAL] 净值脚本退出，code=${code}`);
+    // 净值落库后同步持仓估值
+    const syncProc = spawn('node', [path.join(root, 'scripts', 'sync-cmb-holdings.cjs')], {
+      env: { ...process.env }, cwd: root, stdio: 'pipe',
+    });
+    syncProc.stdout.on('data', (d) => logger.info(`[CMB-MANUAL-SYNC] ${d.toString().trim()}`));
+    syncProc.stderr.on('data', (d) => logger.error(`[CMB-MANUAL-SYNC] ${d.toString().trim()}`));
+    syncProc.on('close', (c) => logger.info(`[CMB-MANUAL-SYNC] 完成，code=${c}`));
+    syncProc.on('error', (e) => logger.error(`[CMB-MANUAL-SYNC] 启动失败: ${e.message}`));
+  });
+  python.on('error', (error) => logger.error(`[CMB-MANUAL] 启动失败: ${error.message}`));
+}
 
 // 手动触发招行理财产品数据更新
 router.post('/api/cmb-products/update', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const { spawn } = require('child_process');
-    const path = require('path');
-    const scriptPath = path.join(__dirname, '..', '..', 'scripts', 'fetch_cmb_personal_nav.py');
-
-    const proc1 = spawn('python', [scriptPath, 'weekly'], {
-      env: { ...process.env }, cwd: path.join(__dirname, '..', '..'), stdio: 'pipe',
-    });
-    proc1.stdout.on('data', (data) => logger.info(`[CMB-WEEKLY] ${data.toString().trim()}`));
-    proc1.stderr.on('data', (data) => logger.error(`[CMB-WEEKLY] ${data.toString().trim()}`));
-    proc1.on('close', (code) => {
-      logger.info(`[CMB-WEEKLY] 完成，退出码: ${code}`);
-      const proc2 = spawn('python', [scriptPath, 'target'], {
-        env: { ...process.env }, cwd: path.join(__dirname, '..', '..'), stdio: 'pipe',
-      });
-      proc2.stdout.on('data', (data) => logger.info(`[CMB-TARGET] ${data.toString().trim()}`));
-      proc2.stderr.on('data', (data) => logger.error(`[CMB-TARGET] ${data.toString().trim()}`));
-      proc2.on('close', (code2) => logger.info(`[CMB-TARGET] 完成，退出码: ${code2}`));
-      proc2.on('error', (err) => logger.error('[CMB-TARGET] 启动失败:', err.message));
-    });
-    proc1.on('error', (err) => logger.error('[CMB-WEEKLY] 启动失败:', err.message));
-
-    res.json({ success: true, message: '招行理财产品数据更新已启动（全量+目标产品）' });
+    triggerCmbNavUpdate();
+    res.json({ success: true, message: '招行理财产品数据更新已启动' });
   } catch (error) {
     logger.error('触发招行理财产品更新失败:', error.message);
     res.status(500).json({ error: '触发更新失败' });
@@ -154,7 +168,7 @@ router.get('/api/cmb-products/:code/nav-history', handler(async (req) => {
   const navHistory = navResult.rows.map(r => ({
     unit_nav: parseFloat(r.unit_nav),
     cumulative_nav: r.cumulative_nav ? parseFloat(r.cumulative_nav) : null,
-    nav_date: r.nav_date instanceof Date ? r.nav_date.toISOString().slice(0, 10) : r.nav_date,
+    nav_date: fmtDate(r.nav_date),
   }));
 
   if (navHistory.length > 0) {
@@ -193,20 +207,24 @@ router.get('/api/cmb-zhaoyin-nav', handler(async (req) => {
   const total = parseInt(countResult.rows[0].count);
 
   const sortMap = {
-    'product_code': 'n.product_code', 'product_name': 'n.product_name',
-    'unit_nav': 'n.unit_nav', 'cumulative_nav': 'n.cumulative_nav', 'nav_date': 'n.nav_date',
+    'product_code': 'product_code', 'product_name': 'product_name',
+    'unit_nav': 'unit_nav', 'cumulative_nav': 'cumulative_nav', 'nav_date': 'nav_date',
   };
-  const sortCol = sortMap[sort] || 'n.nav_date';
+  const sortCol = sortMap[sort] || 'nav_date';
   const sortOrder = order === 'asc' ? 'ASC' : 'DESC';
   const offset = (safePage - 1) * safePageSize;
 
+  // DISTINCT ON 要求先按 product_code 排序，排序必须放在外层子查询上
   const dataSql = `
-    SELECT DISTINCT ON (n.product_code)
-      n.product_code, n.product_name, n.unit_nav, n.cumulative_nav, n.nav_date,
-      n.return_1m_annualized, n.return_3m_annualized, n.return_6m_annualized,
-      n.return_ytd_annualized, n.return_since_annualized
-    FROM cmb_zhaoyin_nav n ${where}
-    ORDER BY n.product_code, n.nav_date DESC
+    SELECT * FROM (
+      SELECT DISTINCT ON (n.product_code)
+        n.product_code, n.product_name, n.unit_nav, n.cumulative_nav, n.nav_date,
+        n.return_1m_annualized, n.return_3m_annualized, n.return_6m_annualized,
+        n.return_ytd_annualized, n.return_since_annualized
+      FROM cmb_zhaoyin_nav n ${where}
+      ORDER BY n.product_code, n.nav_date DESC
+    ) t
+    ORDER BY ${sortCol} ${sortOrder} NULLS LAST
     LIMIT $${idx++} OFFSET $${idx++}
   `;
   const dataResult = await pool.query(dataSql, [...params, safePageSize, offset]);
@@ -216,7 +234,7 @@ router.get('/api/cmb-zhaoyin-nav', handler(async (req) => {
       product_code: r.product_code, product_name: r.product_name,
       unit_nav: r.unit_nav ? parseFloat(r.unit_nav) : null,
       cumulative_nav: r.cumulative_nav ? parseFloat(r.cumulative_nav) : null,
-      nav_date: r.nav_date,
+      nav_date: fmtDate(r.nav_date),
       return_1m_annualized: r.return_1m_annualized ? parseFloat(r.return_1m_annualized) : null,
       return_3m_annualized: r.return_3m_annualized ? parseFloat(r.return_3m_annualized) : null,
       return_6m_annualized: r.return_6m_annualized ? parseFloat(r.return_6m_annualized) : null,
@@ -231,15 +249,7 @@ router.get('/api/cmb-zhaoyin-nav', handler(async (req) => {
 // 手动触发招银理财净值数据更新
 router.post('/api/cmb-zhaoyin-nav/update', authMiddleware, adminMiddleware, async (req, res) => {
   try {
-    const { spawn } = require('child_process');
-    const scriptPath = require('path').join(__dirname, '..', '..', 'scripts', 'fetch_cmb_personal_nav.py');
-    const python = spawn('python', [scriptPath], {
-      env: { ...process.env }, cwd: require('path').join(__dirname, '..', '..'),
-    });
-    let output = '';
-    python.stdout.on('data', (data) => { output += data.toString(); });
-    python.stderr.on('data', (data) => { output += data.toString(); });
-    python.on('close', (code) => { logger.info(`[招银理财NAV] 爬取脚本退出，code=${code}`); });
+    triggerCmbNavUpdate();
     res.json({ success: true, message: '招银理财净值数据更新已启动' });
   } catch (error) {
     logger.error('触发招银理财净值更新失败:', error.message);

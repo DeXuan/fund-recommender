@@ -1,6 +1,6 @@
 {
   "name": "fund-recommender",
-  "version": "1.4.7",
+  "version": "1.4.8",
   "description": "个人基金数据看板",
   "type": "module",
   "scripts": {
@@ -10,19 +10,20 @@
     "build": "tsc && vite build",
     "preview": "vite preview",
     "server": "node server/index.cjs",
-    "test": "vitest run && node --test --test-force-exit server/__tests__/*.test.cjs",
+    "test": "vitest run && node --test --test-force-exit server/__tests__/*.test.cjs && npm run test:python",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage && npm run test:server:coverage",
     "test:server": "node --test --test-force-exit server/__tests__/*.test.cjs",
-    "test:server:coverage": "c8 --reporter=text node --test server/__tests__/*.test.cjs",
-    "lint": "eslint src/ server/",
+    "test:server:coverage": "c8 --reporter=text node --test --test-force-exit server/__tests__/*.test.cjs",
+    "lint": "eslint src/ server/ --max-warnings 650",
     "lint:fix": "eslint src/ server/ --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "generate-alipay-keys": "node scripts/generate-alipay-keys.cjs",
     "test-alipay": "node scripts/test-alipay.cjs",
     "cap:build": "CAPACITOR=true vite build --mode capacitor && npx cap sync android",
     "cap:apk": "cd android && JAVA_HOME=\"C:/Program Files/Android/Android Studio/jbr\" ./gradlew assembleDebug",
-    "prepare": "git config core.hooksPath .githooks || true"
+    "prepare": "git config core.hooksPath .githooks || true",
+    "test:python": "python3 -m unittest discover -s scripts/test -p \"test_*.py\""
   },
   "keywords": [],
   "author": "",

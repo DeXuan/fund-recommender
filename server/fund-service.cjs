@@ -21,6 +21,15 @@ function _cacheSet(key, data) {
   }
 }
 
+// 本地时区 YYYY-MM-DD，避免 Date 对象 JSON 序列化时转为 UTC 导致日期回退一天
+function fmtDate(v) {
+  if (!(v instanceof Date) || isNaN(v.getTime())) return v || null;
+  const y = v.getFullYear();
+  const m = String(v.getMonth() + 1).padStart(2, '0');
+  const d = String(v.getDate()).padStart(2, '0');
+  return `${y}-${m}-${d}`;
+}
+
 // ========== 基金基本信息 ==========
 
 async function getAllFunds(filters = {}) {
@@ -190,7 +199,7 @@ async function getLatestNav(code) {
   return {
     nav: parseFloat(row.nav),
     totalNav: row.total_nav ? parseFloat(row.total_nav) : null,
-    navDate: row.nav_date,
+    navDate: fmtDate(row.nav_date),
     return1w: row.return_1w ? parseFloat(row.return_1w) : null,
     return1m: row.return_1m ? parseFloat(row.return_1m) : null,
     return3m: row.return_3m ? parseFloat(row.return_3m) : null,
@@ -356,7 +365,7 @@ async function getAllFundsWithNav(filters = {}) {
   const innerQuery = query.substring(query.indexOf('FROM ('), lastOrderBy > 0 ? lastOrderBy : undefined);
   const countQuery = `SELECT COUNT(*) ${innerQuery}`;
   const countResult = await pool.query(countQuery, params);
-  let total = parseInt(countResult.rows[0].count);
+  const total = parseInt(countResult.rows[0].count);
 
   query += ` LIMIT $${paramIndex++} OFFSET $${paramIndex++}`;
   params.push(pageSize, offset);
@@ -386,7 +395,7 @@ async function getAllFundsWithNav(filters = {}) {
       institutionHold: row.institution_hold != null ? parseFloat(row.institution_hold) : null,
       individualHold: row.individual_hold != null ? parseFloat(row.individual_hold) : null,
       nav: row.nav ? parseFloat(row.nav) : null,
-      navDate: row.nav_date || null,
+      navDate: fmtDate(row.nav_date),
       return1w: row.return_1w ? parseFloat(row.return_1w) : null,
       return1m: row.return_1m ? parseFloat(row.return_1m) : null,
       return3m: row.return_3m ? parseFloat(row.return_3m) : null,
@@ -529,9 +538,13 @@ async function getSectorData() {
   }));
 }
 
-async function updateSectorData(sectors) {
+async function updateSectorData(sectors, tradeDate) {
   const pool = getPool();
-  const today = new Date().toISOString().split('T')[0];
+  let today = tradeDate;
+  if (!today || !/^\d{4}-\d{2}-\d{2}$/.test(today)) {
+    const now = new Date();
+    today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  }
   for (const sector of sectors) {
     await pool.query(
       `INSERT INTO sector_data (name, change_percent, volume, leading_stock, trade_date)

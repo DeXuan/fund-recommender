@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.7-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.8-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -293,15 +293,40 @@ grep -o 'assets/[a-zA-Z0-9_.-]*\.js' dist/index.html | sort -u
 ## 测试
 
 ```bash
-npm run test         # 前端 vitest (128) + 后端 node:test (234)
-npm run test:server  # 只跑后端
-npm run lint         # eslint
+npm run test          # 前端 128 + 后端 249 + Python 口径 11
+npm run test:server   # 只跑后端 node:test
+npm run test:python   # CMB 年化口径回归（unittest）
+npm run test:coverage # 前端覆盖率 + 后端 c8 覆盖率
+npm run lint          # eslint（带 --max-warnings 棘轮，防止警告回涨）
 ```
+
+覆盖范围：
+- 前端 Vitest 128 个（11 个文件，jsdom）；覆盖率门槛 lines 20 / statements 18 / branches 9 / functions 9
+- 后端 node:test 249 个（auth / fund-service / data-fetcher / ai / alipay / 订阅 / 组合分析 / 健康检查 / swagger / 新闻签名）
+- Python 11 个：锁定招行理财「简单年化、7 天护栏、回看取点、今年以来回退成立以来」口径
+- E2E Playwright：导航、移动端适配、支付；CI 跑 desktop，本地可用 7 机型
 
 前端测试在 jsdom 环境下运行。Node 22+ 内置的 `localStorage` 全局 getter 在不带
 `--localstorage-file` 启动时返回 `undefined`，且优先级高于 jsdom 的实现，会让所有用例在
 import 阶段崩溃，因此 `src/test/setup.ts` 会在加载 i18n 之前注入一份内存实现。
 `src/i18n/index.ts` 读取语言偏好时也做了防御式兜底，避免运行时存储不可用导致白屏。
+
+## 工程健康度与已知限制
+
+最近一次自评（10 维度）综合 **7.7 / 10**：架构 8.5、数据准确性 8.5、工程流程 8.5、
+安全 8.0、性能 8.0、文档 8.0、UX 7.5、运维 7.5、代码质量 6.5、测试覆盖 6.0。
+
+已修复的短板：覆盖率脚本挂死、健康端点不可探活、API 文档生产裸奔、1,703 行死代码、
+手动触发招行净值仍调用会卡死的旧脚本/硬编码 python、SSE 连接无上限。
+
+**已知限制（非缺陷，受上游数据约束）：**
+- 招行理财 7 只产品（GD040241 等）官方接口只暴露最近一段净值，「成立以来」= 自最早可得净值以来
+- 6 只浮动管理费产品（接口返回「特殊%」）管理费/综合费率显示 "-"
+- QDII 中 2 只暂停申购产品净值停留在停售日；新成立基金缺近1年/近6月数据属正常
+- 前端语句覆盖率 18.9%，仍偏低；后续按模块补测（组合/选股/CMB 路由）
+
+**质量债务基线（棘轮锁定，不随迭代增长）：** 650 条 ESLint 警告（508 条 `no-explicit-any`）。
+新增代码不允许提高该基线；存量按模块逐步替换为具体类型。
 
 ## 刷新防白闪（pre-paint）
 
@@ -518,6 +543,9 @@ bash /var/www/fix-permission.sh  # 修复 403 权限错误
 | CORS 白名单 | `.env` 的 `ALLOWED_ORIGINS` | 必须包含前端实际访问的域名（含端口），否则登录返回 500 |
 | 数据时效 | `node scripts/check-data-status.cjs` | 各表最新日期为最近交易日。**注意：净值更新任务 20:30 执行，16:00 前查必然是 T-1** |
 | 服务存活 | `pm2 list` | `fund-server-*` 均为 online |
+| 探活（免登录） | `curl https://<域名>/api/health` | 200，返回 `status/version/uptimeSeconds` |
+| API 文档门控 | `curl -o /dev/null -w '%{http_code}' https://<域名>/api/docs/json` | 生产 404；需公开时设 `DOCS_PUBLIC=true` |
+| 回归测试 | `npm test` | 前端 128 + 后端 249 + Python 11 全通过 |
 
 > **nginx 注意：** `location /web/` 块内一旦出现自己的 `add_header`，server 级的 `add_header`
 > 会全部失效（nginx 的继承规则）。安全头必须写在 `location` 块内，或改用 `include` 片段统一注入。

@@ -34,8 +34,11 @@ function scoreFund(fund, factors) {
   const momentumScore = (r1w * 0.5 + r1m * 0.3 + r3m * 0.2) / 20;
   breakdown.momentum = Math.min(1, Math.max(0, momentumScore));
   let valScore = 0.5;
-  if (fund.valuation === '低估') valScore = 0.9;
+  if (fund.valuation === '极低') valScore = 1.0;
+  else if (fund.valuation === '低估') valScore = 0.9;
+  else if (fund.valuation === '偏低') valScore = 0.75;
   else if (fund.valuation === '合理') valScore = 0.6;
+  else if (fund.valuation === '偏高') valScore = 0.35;
   else if (fund.valuation === '高估') valScore = 0.2;
   breakdown.valuation = valScore;
 
@@ -357,9 +360,9 @@ router.get('/api/stock-picker/market-overview', authMiddleware, subscriptionMidd
     const industryValRes = await pool.query(`
       SELECT f.industry,
              COUNT(*) as fund_count,
-             COUNT(CASE WHEN f.valuation = '低估' THEN 1 END) as low_count,
+             COUNT(CASE WHEN f.valuation IN ('极低','低估','偏低') THEN 1 END) as low_count,
              COUNT(CASE WHEN f.valuation = '合理' THEN 1 END) as fair_count,
-             COUNT(CASE WHEN f.valuation = '高估' THEN 1 END) as high_count,
+             COUNT(CASE WHEN f.valuation IN ('偏高','高估') THEN 1 END) as high_count,
              AVG(n.return_1y) as avg_return_1y
       FROM funds f
       LEFT JOIN LATERAL (
@@ -679,8 +682,11 @@ router.post('/api/stock-picker/quant-picks', authMiddleware, subscriptionMiddlew
 
       // 估值得分
       let valScore = 0.5;
-      if (f.valuation === '低估') valScore = 0.9;
+      if (f.valuation === '极低') valScore = 1.0;
+      else if (f.valuation === '低估') valScore = 0.9;
+      else if (f.valuation === '偏低') valScore = 0.75;
       else if (f.valuation === '合理') valScore = 0.6;
+      else if (f.valuation === '偏高') valScore = 0.35;
       else if (f.valuation === '高估') valScore = 0.2;
 
       // 综合评分（6因子）

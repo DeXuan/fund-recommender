@@ -236,7 +236,7 @@ async function fetchEastmoneyLiveData() {
         stocks: item.stock_code ? [{ code: item.stock_code, name: item.short_name || '' }] : [],
       };
     });
-  } catch (error) {
+  } catch {
     return [];
   }
 }
@@ -404,7 +404,7 @@ async function fetchAllNews() {
     fetchEastmoneyNews(),
   ]);
 
-  let realItems = mergeAndDedupe(clsNews, emNews);
+  const realItems = mergeAndDedupe(clsNews, emNews);
 
   // 始终包含模拟数据（确保有高质量、与持仓相关的资讯）
   const mockItems = generateMockNews();
@@ -476,7 +476,19 @@ function getCachedNews(options = {}) {
 }
 
 // SSE 连接处理
+const MAX_SSE_CLIENTS = 200;
+
+function shouldRejectSSE(count) {
+  return count >= MAX_SSE_CLIENTS;
+}
+
 function handleSSEConnection(req, res) {
+  // 防止连接泄漏/单机被大量长连接拖垮（每个连接一个 30s 心跳定时器）
+  if (shouldRejectSSE(sseClients.size)) {
+    logger.warn(`[新闻] SSE 连接数达到上限 ${MAX_SSE_CLIENTS}，拒绝新连接`);
+    return res.status(503).json({ error: 'SSE 连接数已达上限，请稍后重试' });
+  }
+
   res.writeHead(200, {
     'Content-Type': 'text/event-stream',
     'Cache-Control': 'no-cache',
@@ -813,4 +825,9 @@ module.exports = {
   CATEGORY_KEYWORDS,
   NEWS_INDUSTRY_MAP,
   FETCH_INTERVAL_MS,
+  // 供单元测试使用（纯函数）
+  clsSign,
+  mergeAndDedupe,
+  shouldRejectSSE,
+  MAX_SSE_CLIENTS,
 };

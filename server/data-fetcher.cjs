@@ -189,12 +189,39 @@ async function fetchIndexValuation() {
   }
 }
 
+// 最近交易日（从新浪行情取真实交易日；失败时回退到最近的工作日）
+let _lastTradingDateCache = { date: null, ts: 0 };
+async function getLastTradingDate() {
+  if (_lastTradingDateCache.date && Date.now() - _lastTradingDateCache.ts < 10 * 60 * 1000) {
+    return _lastTradingDateCache.date;
+  }
+  try {
+    const resp = await axios.get('https://hq.sinajs.cn/list=sh000300', {
+      timeout: 8000,
+      headers: { Referer: 'https://finance.sina.com.cn/' },
+    });
+    const m = String(resp.data).match(/hq_str_sh000300="([^"]+)"/);
+    if (m) {
+      const fields = m[1].split(',');
+      const d = (fields[30] || '').trim();
+      if (/^\d{4}-\d{2}-\d{2}$/.test(d)) {
+        _lastTradingDateCache = { date: d, ts: Date.now() };
+        return d;
+      }
+    }
+  } catch { /* 忽略，走回退逻辑 */ }
+  const now = new Date();
+  const day = now.getDay();
+  const offset = day === 0 ? -2 : day === 6 ? -1 : 0;
+  const t = new Date(now.getTime() + offset * 86400000);
+  return `${t.getFullYear()}-${String(t.getMonth() + 1).padStart(2, '0')}-${String(t.getDate()).padStart(2, '0')}`;
+}
+
 // 保存估值快照到历史表
 async function saveValuationSnapshot(code, name, pe, pb) {
   const pool = getPool();
-  // 使用本地日期（中国时区），避免 UTC 偏移导致写入前一天
-  const now = new Date();
-  const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
+  // 使用真实交易日作为 trade_date（周末/节假日运行也不会写错日期）
+  const today = await getLastTradingDate();
   try {
     await pool.query(
       `INSERT INTO index_valuation_history (index_code, index_name, trade_date, pe, pb)
@@ -274,7 +301,7 @@ async function fetchSectorData() {
       };
     }).sort((a, b) => b.change - a.change);
 
-    await fundService.updateSectorData(sectors);
+    await fundService.updateSectorData(sectors, await getLastTradingDate());
     logger.info(`[板块] 更新了 ${sectors.length} 个行业板块`);
     return sectors;
   } catch (error) {
@@ -311,7 +338,7 @@ async function fetchFundReturns(code) {
       return1m: extract('syl_1y'),
       return1w: null,
     };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -406,7 +433,7 @@ async function fetchSingleQDIIData(code) {
     } catch (e) { logger.warn('[data-fetcher] 数据解析跳过:', e.message); }
 
     return { nav, navDate, return1m, return3m, return6m, return1y, buySuggestion, dailyLimit };
-  } catch (error) {
+  } catch {
     return null;
   }
 }
@@ -494,7 +521,7 @@ async function fetchSingleHS300FundDetail(fund, benchmarkReturn1y, navData) {
         purchaseFeeOriginal = ssgl;
       }
     }
-  } catch (e) {
+  } catch {
     purchaseFee = fund.managementFee <= 0.2 ? 0.12 : 0.15;
     purchaseFeeOriginal = fund.managementFee <= 0.2 ? 1.20 : 1.50;
   }
@@ -599,7 +626,7 @@ async function fetchCapitalFlow() {
         }
       );
 
-      let northbound = { total: 0, sh: 0, sz: 0, trend: [] };
+      const northbound = { total: 0, sh: 0, sz: 0, trend: [] };
       const northData = northRes.data?.result?.data;
       if (northData && northData.length > 0) {
         const byDate = {};
@@ -949,7 +976,7 @@ async function updatePortfolioPnl(allFunds) {
                ON CONFLICT (fund_code, nav_date) DO UPDATE SET nav = EXCLUDED.nav`,
               [navInsertCodes, navInsertNavs, navInsertTotalNavs, navInsertDates]
             );
-          } catch (e) {
+          } catch {
             // 忽略写入失败，净值仍在内存中可用
           }
         }
@@ -1413,7 +1440,7 @@ async function fetchGoldFundData() {
   }
 
   let successCount = 0;
-  let newCount = 0;
+  const newCount = 0;
   let navCount = 0;
   const errors = [];
   const results = [];
@@ -1643,12 +1670,17 @@ async function fetchAllCuratedFundsData(allFunds) {
       try {
         // 写入 funds 表
         await pool.query(`
-          INSERT INTO funds (code, name, type, management_fee, custody_fee, service_fee, total_fee,
+          INSERT INTO funds (code, name, type, industry, management_fee, custody_fee, service_fee, total_fee,
             scale, rating, buy_suggestion, daily_limit, manager, updated_at)
-          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12, NOW())
+          VALUES ($1,$2,$3,$4,$5,$6,$7,$8,$9,$10,$11,$12,$13, NOW())
           ON CONFLICT (code) DO UPDATE SET
             name = COALESCE(NULLIF(EXCLUDED.name, ''), funds.name),
             type = COALESCE(NULLIF(EXCLUDED.type, ''), funds.type),
+            industry = CASE
+              WHEN funds.industry IS NULL OR funds.industry = '' OR funds.industry = '其他'
+              THEN COALESCE(NULLIF(EXCLUDED.industry, ''), funds.industry)
+              ELSE funds.industry
+            END,
             management_fee = CASE WHEN EXCLUDED.management_fee > 0 THEN EXCLUDED.management_fee ELSE funds.management_fee END,
             custody_fee = CASE WHEN EXCLUDED.custody_fee > 0 THEN EXCLUDED.custody_fee ELSE funds.custody_fee END,
             service_fee = CASE WHEN EXCLUDED.service_fee > 0 OR funds.service_fee IS NULL THEN EXCLUDED.service_fee ELSE funds.service_fee END,
@@ -1660,7 +1692,7 @@ async function fetchAllCuratedFundsData(allFunds) {
             manager = COALESCE(NULLIF(EXCLUDED.manager, ''), funds.manager),
             updated_at = NOW()
         `, [
-          code, data.name || '', data.type || '',
+          code, data.name || '', data.type || '', data.industry || '其他',
           data.managementFee || 0, data.custodyFee || 0, data.serviceFee || 0, data.totalFee || 0,
           data.scale || 0, rating, data.buySuggestion || '', data.dailyLimit || 0, data.manager || '',
         ]);

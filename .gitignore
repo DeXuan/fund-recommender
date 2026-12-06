@@ -60,6 +60,7 @@ scripts/*.py
 # 抜取脚本（cmb 等）需要纳入版本管理
 !scripts/update-cmb-nav-session.py
 !scripts/update-cmb-nav-api.py
+!scripts/cmb_metrics.py
 scripts/*.json
 scripts/*.csv
 !scripts/target_products.json
@@ -96,3 +97,7 @@ playwright-report/
 test-results/
 start-backend.ps1
 start-vite.ps1
+!scripts/test/test_cmb_metrics.py
+
+# 本地热修备份
+*.bak.*

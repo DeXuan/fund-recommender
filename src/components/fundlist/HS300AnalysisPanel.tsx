@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Link } from 'react-router-dom';
+import { formatRatingStars } from '../../utils/format';
 import { Card, Spin, Alert, Button } from 'antd';
 import { fundApi } from '../../services/api';
 import type { HS300Analysis } from '../../types';
@@ -233,7 +234,7 @@ export function HS300AnalysisPanel({ visible, isDark }: HS300AnalysisPanelProps)
                               <span className="rise" style={{ fontWeight: 600 }}>+{Number(fund.alpha).toFixed(2)}%</span>
                             ) : <span style={{ color: isDark ? '#6b6b6b' : '#999' }}>-</span>}
                           </td>
-                          <td><span className="rating">{'★'.repeat(fund.rating)}</span></td>
+                          <td><span className="rating">{formatRatingStars(fund.rating)}</span></td>
                           <td><Link to={`/funds/${fund.code}`} className="btn btn-outline" style={{ padding: '4px 12px', fontSize: 12 }}>详情</Link></td>
                         </tr>
                       ))}

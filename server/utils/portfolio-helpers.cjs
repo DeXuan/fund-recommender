@@ -18,7 +18,7 @@ async function fetchAndStoreHistoricalNav(pool, fundCode, fundName, year) {
   }
 
   // Fetch historical NAV from eastmoney via paginated API (pageSize max 20)
-  let allRecords = [];
+  const allRecords = [];
   for (let page = 1; page <= 30; page++) {
     const res = await axios.get(
       `${API_URLS.EASTMONEY_NAV_HISTORY}?fundCode=${fundCode}&pageIndex=${page}&pageSize=20`,

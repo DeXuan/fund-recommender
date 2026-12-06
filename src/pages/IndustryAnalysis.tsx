@@ -5,6 +5,7 @@ import { fundApi } from '../services/api';
 import ReactECharts from 'echarts-for-react';
 import { useTheme } from '../contexts/ThemeContext';
 import { getEchartsTheme } from '../utils/echarts-theme';
+import { formatRatingStars } from '../utils/format';
 
 interface IndustryFund {
   code: string;
@@ -212,7 +213,7 @@ export default function IndustryAnalysis() {
 
   const getSortedFunds = () => {
     if (!data?.funds) return [];
-    let filtered = goldOnly ? data.funds.filter(f => f.isGoldSelected) : data.funds;
+    const filtered = goldOnly ? data.funds.filter(f => f.isGoldSelected) : data.funds;
     return [...filtered].sort((a, b) => {
       const aVal = a[sortKey as keyof IndustryFund] ?? 0;
       const bVal = b[sortKey as keyof IndustryFund] ?? 0;
@@ -246,9 +247,9 @@ export default function IndustryAnalysis() {
     return <span className={cls}>{value >= 0 ? '+' : ''}{value.toFixed(2)}%</span>;
   };
 
-  const getRatingStars = (rating: number) => {
-    return <span className="rating">{'★'.repeat(rating)}{'☆'.repeat(5 - rating)}</span>;
-  };
+  const getRatingStars = (rating: number) => (
+    <span className="rating">{formatRatingStars(rating)}</span>
+  );
 
   const getSortIcon = (key: string) => {
     if (sortKey !== key) return ' ↕';
@@ -667,7 +668,7 @@ export default function IndustryAnalysis() {
                                 {fund.buySuggestion || '--'}
                               </span>
                             </td>
-                            <td>{'★'.repeat(Math.min(fund.rating || 0, 5))}{'☆'.repeat(5 - Math.min(fund.rating || 0, 5))}</td>
+                            <td>{formatRatingStars(fund.rating)}</td>
                             <td>{formatReturn(fund.return1y)}</td>
                             <td>
                               <span style={{ color: fund.totalFee > 0.8 ? 'var(--danger)' : isDark ? '#e8e8e8' : '#333', fontWeight: fund.totalFee > 0.8 ? 600 : 400 }}>
@@ -732,7 +733,7 @@ export default function IndustryAnalysis() {
                           <td><span style={{ fontSize: 12, color: (fund.trend || '').includes('上涨') ? 'var(--success)' : (fund.trend || '').includes('跌') ? 'var(--danger)' : isDark ? '#a0a0a0' : '#666' }}>{fund.trend || '--'}</span></td>
                           <td style={{ fontSize: 11, maxWidth: 250, color: isDark ? '#a0a0a0' : '#666' }}>{fund.logic || fund.index || '--'}</td>
                           <td><span style={{ fontSize: 12, color: (fund.buySuggestion || '').includes('优先') ? 'var(--success)' : (fund.buySuggestion || '').includes('观望') ? 'var(--danger)' : 'var(--primary)' }}>{fund.buySuggestion || '--'}</span></td>
-                          <td>{'★'.repeat(Math.min(fund.rating || 0, 5))}</td>
+                          <td>{formatRatingStars(fund.rating)}</td>
                           <td>{formatReturn(fund.return1y)}</td>
                           <td><span style={{ color: fund.totalFee > 0.8 ? 'var(--danger)' : undefined, fontWeight: fund.totalFee > 0.8 ? 600 : 400 }}>{fund.totalFee}%</span></td>
                         </tr>

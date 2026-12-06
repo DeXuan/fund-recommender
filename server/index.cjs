@@ -44,6 +44,13 @@ const { generalLimiter, updateLimiter } = setupRateLimiting(app);
 setupSecurity(app);
 setupRequestCounter(app);
 
+// ---- 健康检查（外部监控探活） ----
+// nginx 仅代理 /api/ 前缀，故对外地址是 GET /api/health；/health 保留给本机直连
+const { createHealthHandler } = require('./utils/health.cjs');
+const SERVER_START = Date.now();
+const APP_VERSION = require('../package.json').version;
+app.get('/api/health', createHealthHandler({ version: APP_VERSION, startedAt: SERVER_START }));
+
 // ---- 数据更新状态（路由创建依赖） ----
 const dataUpdateStatus = createDataUpdateStatus();
 

@@ -175,7 +175,7 @@ router.get('/api/industry-analysis/:industry', handler(async (req) => {
 
 // 沪深300指数基金深度分析
 router.get('/api/hs300/analysis', handler(async () => {
-  let indexValuation = {
+  const indexValuation = {
     name: '沪深300', code: '000300',
     pe: 14.39, pb: 1.44, pePercentile: 87.8, pbPercentile: 44.4,
     valuation: '偏高', suggestion: '建议定投，避免一次性重仓',
@@ -198,7 +198,7 @@ router.get('/api/hs300/analysis', handler(async () => {
   const hs300Result = await fundService.getAllFundsWithNav({ industry: '沪深300', pageSize: 500 });
   const hs300Data = hs300Result.data || hs300Result;
 
-  let hs300DetailsMap = {};
+  const hs300DetailsMap = {};
   try {
     const details = await fundService.getHS300FundDetails();
     details.forEach(d => { hs300DetailsMap[d.code] = d; });

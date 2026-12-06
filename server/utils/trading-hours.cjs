@@ -118,7 +118,7 @@ function getNextUpdateTime() {
   }
 
   // 找下一个交易日 9:30
-  let targetDate = new Date(now);
+  const targetDate = new Date(now);
   targetDate.setDate(targetDate.getDate() + 1);
   targetDate.setHours(9, 30, 0, 0);
 

@@ -54,8 +54,8 @@ router.get('/system-events', async (req, res) => {
   try {
     const { type, page = 1, pageSize = 50 } = req.query;
     const pool = getPool();
-    let where = [];
-    let params = [];
+    const where = [];
+    const params = [];
     let idx = 1;
     if (type) { where.push(`event_type = $${idx}`); params.push(type); idx++; }
     const whereClause = where.length > 0 ? `WHERE ${where.join(' AND ')}` : '';
