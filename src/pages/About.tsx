@@ -31,15 +31,27 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.4';
+const APP_VERSION = '1.4.5';
 const APP_BUILD = '20261206';
 
 const changelog = [
   {
-    version: 'v1.4.4',
+    version: 'v1.4.5',
     date: '2026-12-06',
     tag: 'latest' as const,
     color: 'blue',
+    items: [
+      '重新校验 147 只理财产品年化：51 只滞后产品全量补抓，净值全部在 7 天内',
+      '分红产品收益修正：区间收益率改用累计净值计算，不再低估',
+      '产品详情接口参数修正（body → query string），风险等级/产品状态 147/147 补齐',
+      '每周净值任务覆盖全部 147 只产品；页面状态支持交易/发行/停售配色',
+      '校验：快照与净值重算 1m 88/91 ≤0.1pp，存储值重算 100% 一致',
+    ],
+  },
+  {
+    version: 'v1.4.4',
+    date: '2026-12-06',
+    color: 'default',
     items: [
       '招商银行持仓理财：补齐 96 个自选产品的赎回规则、状态标签与年化收益',
       '新增自选清单快照导入（赎回规则/状态标签/近1月·近3月年化），净值抓取全量落库',
