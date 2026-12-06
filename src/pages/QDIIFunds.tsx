@@ -184,6 +184,14 @@ export default function QDIIFunds() {
     <span style={{ color: getReturnColor(val), fontWeight: 600 }}>{formatReturn(val)}</span>
   );
 
+  // 浮动管理费（接口返回「特殊%」）在库中存 null，显示 "-" 而不是 0.00%
+  const renderFee = (val: number | null | undefined) => {
+    if (val === undefined || val === null || Number.isNaN(val)) {
+      return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
+    }
+    return `${val.toFixed(2)}%`;
+  };
+
   const sp500RenderReturn = (value: number) => {
     if (value === undefined || value === null) return <span style={{ color: 'var(--color-text-muted)' }}>-</span>;
     return <span style={{ color: getReturnColor(value), fontWeight: 600 }}>{formatReturn(value)}</span>;
@@ -220,8 +228,8 @@ export default function QDIIFunds() {
     { title: '近1年', dataIndex: 'return1y', key: 'return1y', sorter: (a: Fund, b: Fund) => a.return1y - b.return1y, render: renderReturn },
     { title: '近3月', dataIndex: 'return3m', key: 'return3m', sorter: (a: Fund, b: Fund) => a.return3m - b.return3m, render: renderReturn },
     { title: '近1月', dataIndex: 'return1m', key: 'return1m', sorter: (a: Fund, b: Fund) => a.return1m - b.return1m, render: renderReturn },
-    { title: '管理费', dataIndex: 'managementFee', key: 'managementFee', sorter: (a: Fund, b: Fund) => a.managementFee - b.managementFee, render: (v: number) => `${v?.toFixed(2)}%` },
-    { title: '综合费率', dataIndex: 'totalFee', key: 'totalFee', sorter: (a: Fund, b: Fund) => a.totalFee - b.totalFee, render: (v: number) => <strong>{v?.toFixed(2)}%</strong> },
+    { title: '管理费', dataIndex: 'managementFee', key: 'managementFee', sorter: (a: Fund, b: Fund) => a.managementFee - b.managementFee, render: renderFee },
+    { title: '综合费率', dataIndex: 'totalFee', key: 'totalFee', sorter: (a: Fund, b: Fund) => a.totalFee - b.totalFee, render: (v: number) => <strong>{renderFee(v)}</strong> },
     { title: '规模(亿)', dataIndex: 'scale', key: 'scale', sorter: (a: Fund, b: Fund) => a.scale - b.scale, render: (v: number) => v?.toFixed(1) },
     {
       title: '每日限额',
@@ -297,7 +305,7 @@ export default function QDIIFunds() {
       title: '综合费率', dataIndex: 'totalFee', key: 'totalFee', width: 90,
       sorter: true, sortOrder: sortField === 'totalFee' ? sortOrder : undefined,
       onHeaderCell: () => ({ onClick: () => handleSort('totalFee') }),
-      render: (v: number) => <strong>{v?.toFixed(2)}%</strong>,
+      render: (v: number) => <strong>{renderFee(v)}</strong>,
     },
     {
       title: '规模(亿)', dataIndex: 'scale', key: 'scale', width: 90,

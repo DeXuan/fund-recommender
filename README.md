@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.6-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.7-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -374,7 +374,7 @@ ALLOWED_ORIGINS=...,http://localhost,https://localhost
 | `node scripts/update-index-valuation.cjs` | 指数点位 + PE/PB 历史分位（估值中心） | 每交易日 15:30+ |
 | `node scripts/update-fund-data.cjs` | 全量基金净值/收益率（东方财富 API） | 每交易日 20:30 后（内置定时） |
 | `node scripts/update-sector-data.cjs` | 行业板块资金流向 | 每交易日 16:05（内置定时） |
-| `node scripts/update-qdii-funds.cjs` | QDII 净值（T+2 慢更新） | 每交易日 09:32（内置定时） |
+| `node scripts/update-qdii-funds.cjs` | QDII 净值/收益率/限额/规模/费率（T+2 慢更新） | 每交易日 09:32（内置定时） |
 | `node scripts/sync-eastmoney-funds.cjs` | 东方财富基金列表同步 | 每周 |
 | `python3 scripts/update-cmb-nav-session.py --days 60` | 招行理财产品净值（官方 JSON 接口） | 每周一 10:30（已内置定时） |
 | `node scripts/import-cmb-holdings.cjs` | 招行自选清单（赎回规则/状态标签/1m·3m快照） | 清单变更时 |
@@ -458,6 +458,7 @@ JIJIN_ALERT_WEBHOOK_TYPE=wecom   # wecom | dingtalk | feishu | serverchan
 当前生产快照：**6569 只基金 / 48.8 万条净值**，板块/估值数据 T 日更新；
 招行理财 `cmb_products` 147 个、`cmb_zhaoyin_nav` 3.36 万条 / 300 个产品（最新净值 2026-12-04），
 其中自选清单 96 个产品已补齐赎回规则、状态标签与年化收益，147 只产品净值全部在 7 天内。
+QDII 专栏 337 只基金（过滤暂停/场内 ETF 后展示 286 只），净值/收益率/限额/规模/费率已全量刷新。
 
 ## 部署
 

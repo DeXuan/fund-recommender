@@ -55,7 +55,10 @@ const pool = new Pool({
  * QDII 基金净值通常延迟 1-2 个交易日
  */
 async function fetchQDIINavAndReturns(code) {
-  const result = { nav: null, navDate: null, return1m: null, return3m: null, return6m: null, return1y: null };
+  const result = {
+    nav: null, navDate: null, return1m: null, return3m: null, return6m: null, return1y: null,
+    scale: null, manager: null,
+  };
 
   try {
     // 支付宝接口一次返回预计算收益率（最准确，与支付宝显示一致）
@@ -72,6 +75,10 @@ async function fetchQDIINavAndReturns(code) {
       result.return3m = pf(d.SYL_3Y);
       result.return6m = pf(d.SYL_6Y);
       result.return1y = pf(d.SYL_1N);
+      // 规模（ENDNAV 单位元）与基金经理
+      const endNav = parseFloat(d.ENDNAV);
+      result.scale = isNaN(endNav) ? null : parseFloat((endNav / 1e8).toFixed(2));
+      result.manager = (d.JJJL || '').trim() || null;
       // 申购状态 + 每日限额（支付宝接口同源）
       result.buySuggestion = '开放申购';
       result.dailyLimit = 0;
@@ -140,9 +147,47 @@ async function fetchQDIINavAndReturns(code) {
   return result;
 }
 
+/**
+ * 从基金详情接口获取费率（Basic 接口已不再返回 FRATE/DRATE/SRATE）
+ * MGREXP=管理费率、TRUSTEXP=托管费率、SALESEXP=销售服务费率，形如 "0.50%"
+ */
+async function fetchQDIIFees(code) {
+  try {
+    const resp = await axios.get(
+      'https://fundmobapi.eastmoney.com/FundMApi/FundDetailInformation.ashx',
+      { params: { FCODE: code, deviceid: 'wap', plat: 'Wap', product: 'EFund', version: '2.0.0' }, timeout: 10000 }
+    );
+    const d = resp.data?.Datas;
+    if (!d) return null;
+    const pct = (v) => {
+      if (v === undefined || v === null) return null;
+      const n = parseFloat(String(v).replace('%', '').trim());
+      return isNaN(n) ? null : n;
+    };
+    // 「特殊%」= 浮动管理费，无法折算成固定费率，标记为 special，页面显示 "-"
+    const special = String(d.MGREXP || '').includes('特殊');
+    const mgmt = special ? null : pct(d.MGREXP);
+    const cust = pct(d.TRUSTEXP);
+    const sales = pct(d.SALESEXP);
+    if (mgmt === null && cust === null && sales === null) {
+      return special ? { managementFee: null, custodyFee: null, serviceFee: null, totalFee: null, special: true } : null;
+    }
+    return {
+      managementFee: mgmt,
+      custodyFee: cust ?? 0,
+      serviceFee: sales ?? 0,
+      // 浮动管理费时合计费率不可知，置空避免误报
+      totalFee: special ? null : parseFloat(((mgmt ?? 0) + (cust ?? 0) + (sales ?? 0)).toFixed(2)),
+      special,
+    };
+  } catch {
+    return null;
+  }
+}
+
 // ── 写入数据库 ──────────────────────────────────────────────
 
-async function saveToDB(code, navData, statusData) {
+async function saveToDB(code, navData, statusData, feeData) {
   if (opts.dryRun) return;
 
   // 写入 fund_nav
@@ -163,11 +208,27 @@ async function saveToDB(code, navData, statusData) {
     );
   }
 
-  // 写入 funds 表 (申购状态 + 每日限额)
+  // 写入 funds 表（申购状态/限额 + 规模/经理/费率）
+  const fees = feeData || {};
   await pool.query(
-    `UPDATE funds SET buy_suggestion = $1, daily_limit = $2, updated_at = NOW()
+    `UPDATE funds SET
+       buy_suggestion = $1,
+       daily_limit = $2,
+       scale = CASE WHEN $4::numeric > 0 THEN $4 ELSE scale END,
+       manager = COALESCE($5, manager),
+       management_fee = CASE WHEN $10 THEN NULL ELSE COALESCE($6, management_fee) END,
+       custody_fee = COALESCE($7, custody_fee),
+       service_fee = COALESCE($8, service_fee),
+       total_fee = CASE WHEN $10 THEN NULL ELSE COALESCE($9, total_fee) END,
+       updated_at = NOW()
      WHERE code = $3`,
-    [statusData.buySuggestion, statusData.dailyLimit, code]
+    [
+      statusData.buySuggestion, statusData.dailyLimit, code,
+      navData.scale, navData.manager,
+      fees.managementFee ?? null, fees.custodyFee ?? null,
+      fees.serviceFee ?? null, fees.totalFee ?? null,
+      !!fees.special,
+    ]
   );
 }
 
@@ -222,12 +283,18 @@ async function main() {
     const navResults = await Promise.allSettled(
       batch.map(f => fetchQDIINavAndReturns(f.code))
     );
+    // 并发获取费率（详情接口）
+    const feeResults = await Promise.allSettled(
+      batch.map(f => fetchQDIIFees(f.code))
+    );
 
     for (let j = 0; j < batch.length; j++) {
       const fund = batch[j];
       const navR = navResults[j];
+      const feeR = feeResults[j];
 
       const navData = navR.status === 'fulfilled' ? navR.value : null;
+      const feeData = feeR.status === 'fulfilled' ? feeR.value : null;
 
       if (!navData || !navData.nav) {
         skipCount++;
@@ -238,7 +305,7 @@ async function main() {
         await saveToDB(fund.code, navData, {
           buySuggestion: navData.buySuggestion || '开放申购',
           dailyLimit: navData.dailyLimit || 0,
-        });
+        }, feeData);
         successCount++;
 
         if (opts.verbose) {
