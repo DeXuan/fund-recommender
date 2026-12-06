@@ -1,5 +1,5 @@
 import { describe, it, expect } from 'vitest';
-import { getReturnColor, formatReturn, getReturnClass, formatCurrency, getValuationText, getValuationColor, getReturnStyle } from './format';
+import { getReturnColor, formatReturn, getReturnClass, formatCurrency, getValuationText, getValuationColor, getReturnStyle, formatBuyQuota } from './format';
 
 describe('getReturnColor', () => {
   it('returns red for positive values (China convention)', () => {
@@ -103,5 +103,29 @@ describe('getReturnStyle', () => {
 
   it('returns green color for negative', () => {
     expect(getReturnStyle(-5)).toEqual({ color: '#52c41a' });
+  });
+});
+
+describe('formatBuyQuota', () => {
+  it('returns 不限 for >= 100 亿', () => {
+    expect(formatBuyQuota(99999999999.99)).toBe('不限');
+    expect(formatBuyQuota(1e10)).toBe('不限');
+  });
+
+  it('formats 亿 with integer/decimal', () => {
+    expect(formatBuyQuota(100000000)).toBe('1亿');
+    expect(formatBuyQuota(200000000)).toBe('2亿');
+    expect(formatBuyQuota(150000000)).toBe('1.5亿');
+  });
+
+  it('formats 万', () => {
+    expect(formatBuyQuota(50000000)).toBe('5000万');
+    expect(formatBuyQuota(30000000)).toBe('3000万');
+    expect(formatBuyQuota(10000000)).toBe('1000万');
+  });
+
+  it('returns - for null/undefined', () => {
+    expect(formatBuyQuota(null)).toBe('-');
+    expect(formatBuyQuota(undefined)).toBe('-');
   });
 });

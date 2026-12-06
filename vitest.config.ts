@@ -14,8 +14,8 @@ export default defineConfig({
       exclude: ['src/test/**', 'src/**/*.d.ts', 'src/main.tsx'],
       thresholds: {
         lines: 20,
-        functions: 9,
-        branches: 9,
+        functions: 10,
+        branches: 10,
         statements: 18,
       },
     },

@@ -43,6 +43,7 @@ from cmb_metrics import compute_annualized  # noqa: E402
 NAV_PAGE = 'https://cfweb.paas.cmbchina.com/personal/prodvalue'
 API_PATH = '/api/ProductValue/getSAValueByPageOrDate'
 DETAIL_PATH = '/api/ProductInfo/getSAProductDetailInfo'
+QUOTA_PATH = '/api/ProductInfo/getSAProductDetail'  # 含 defPurUuq（申购上限/可购额度，元）
 PAGE_SIZE = 50
 DEFAULT_DAYS = 60
 PRODUCT_TIMEOUT_MS = 25000
@@ -278,12 +279,21 @@ def fetch_detail(page, code, auth):
     try:
         # 该接口参数必须走 query string，放在 JSON body 会返回「参数校验失败」
         body = page_post(page, f'{DETAIL_PATH}?saaCod=D07&funCod={code}', {}, auth)
-        return {
+        detail = {
             'name': (body.get('prdName') or '').strip(),
             'risk': (body.get('risk') or '').strip(),
             # 详情接口的 status 常为空，实际状态在 fndStsName（交易/发行/停售等）
             'status': (body.get('fndStsName') or body.get('status') or '').strip(),
         }
+        # 可购额度：getSAProductDetail 的 defPurUuq = 申购上限（元），99999999999.99 视为不限
+        try:
+            q = page_post(page, f'{QUOTA_PATH}?saaCod=D07&funCod={code}', {}, auth)
+            uuq = q.get('defPurUuq')
+            if uuq is not None and str(uuq).strip() != '':
+                detail['buy_quota'] = float(uuq)
+        except Exception:
+            pass
+        return detail
     except Exception:
         return {}
 
@@ -308,20 +318,22 @@ def save_records(conn, records):
 
 def save_to_cmb_products(conn, code, name, latest, detail):
     sql = """
-        INSERT INTO cmb_products (product_code, product_name, risk_level, product_status, nav, nav_date, updated_at)
-        VALUES (%s, %s, %s, %s, %s, %s, NOW())
+        INSERT INTO cmb_products (product_code, product_name, risk_level, product_status, nav, nav_date, buy_quota, updated_at)
+        VALUES (%s, %s, %s, %s, %s, %s, %s, NOW())
         ON CONFLICT (product_code) DO UPDATE SET
             product_name = COALESCE(NULLIF(EXCLUDED.product_name, ''), cmb_products.product_name),
             risk_level = COALESCE(NULLIF(EXCLUDED.risk_level, ''), cmb_products.risk_level),
             product_status = COALESCE(NULLIF(EXCLUDED.product_status, ''), cmb_products.product_status),
             nav = EXCLUDED.nav,
             nav_date = EXCLUDED.nav_date,
+            buy_quota = COALESCE(EXCLUDED.buy_quota, cmb_products.buy_quota),
             updated_at = NOW()
     """
     with conn.cursor() as cur:
         cur.execute(
             sql,
-            (code, name, detail.get('risk') or None, detail.get('status') or None, latest['unit_nav'], latest['nav_date']),
+            (code, name, detail.get('risk') or None, detail.get('status') or None,
+             latest['unit_nav'], latest['nav_date'], detail.get('buy_quota')),
         )
     conn.commit()
 

@@ -55,3 +55,16 @@ export function formatRatingStars(rating: number | null | undefined, max = 5): s
   const score = Math.max(0, Math.min(max, Math.round(Number(rating) || 0)));
   return '★'.repeat(score) + '☆'.repeat(max - score);
 }
+
+/**
+ * 招行理财可购额度格式化
+ *
+ * 数据来源为产品申购上限（接口 defPurUuq，单位元）；≥100 亿视为不限。
+ */
+export function formatBuyQuota(value: number | null | undefined): string {
+  if (value === null || value === undefined || Number.isNaN(value)) return '-';
+  if (value >= 1e10) return '不限';
+  const fmt = (n: number) => (Number.isInteger(n) ? String(n) : n.toFixed(1));
+  if (value >= 1e8) return `${fmt(value / 1e8)}亿`;
+  return `${fmt(value / 1e4)}万`;
+}

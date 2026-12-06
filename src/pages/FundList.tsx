@@ -11,10 +11,18 @@ import { getEchartsTheme } from '../utils/echarts-theme';
 import { formatReturn, getReturnColor, getValuationText } from '../utils/format';
 import { HS300AnalysisPanel } from '../components/fundlist/HS300AnalysisPanel';
 import type { CompareFund } from '../components/fundlist/types';
+import type { GoldFundStats, FundComparePremiumResponse } from '../types/api';
 
 interface Fund extends CompareFund {
   trend: string;
   logic: string;
+}
+
+interface PremiumRiskRow {
+  code: string;
+  name: string;
+  riskMetrics?: { volatility: number; maxDrawdown: number; sharpeRatio: number; calmarRatio: number };
+  feeComparison?: { cost3y: number };
 }
 
 export default function FundList() {
@@ -34,7 +42,7 @@ export default function FundList() {
   const [industry, setIndustry] = useState('全部');
   const [goldOnly, setGoldOnly] = useState(false);
   const [watchlistOnly, setWatchlistOnly] = useState(false);
-  const [goldStats, setGoldStats] = useState<any>(null);
+  const [goldStats, setGoldStats] = useState<GoldFundStats | null>(null);
   const [showGoldStats, setShowGoldStats] = useState(false);
   const [fetchingGold, setFetchingGold] = useState(false);
   const [industries, setIndustries] = useState<string[]>([]);
@@ -114,7 +122,7 @@ export default function FundList() {
   const [allFunds, setAllFunds] = useState<Fund[]>([]);
   const allFundsLoaded = useRef(false);
   const [navHistory, setNavHistory] = useState<Record<string, any[]>>({});
-  const [premiumData, setPremiumData] = useState<any>(null);
+  const [premiumData, setPremiumData] = useState<FundComparePremiumResponse | null>(null);
   const [premiumLoading, setPremiumLoading] = useState(false);
   const [navHistoryLoading, setNavHistoryLoading] = useState(false);
   const debounceTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
@@ -230,7 +238,7 @@ export default function FundList() {
         search: debouncedSearch || undefined,
         pageSize: 20000,
       });
-      const list = Array.isArray(res) ? res : (res as any).data || [];
+      const list = Array.isArray(res) ? (res as unknown as Fund[]) : (((res as { data?: unknown }).data || []) as Fund[]);
       setFunds(list);
       // 首次无筛选时加载的数据同时作为对比搜索的全量数据
       if (!allFundsLoaded.current) {
@@ -247,7 +255,7 @@ export default function FundList() {
   const loadWatchlist = async () => {
     try {
       const data = await watchlistApi.getList();
-      setWatchedCodes(new Set(data.map((d: any) => d.fund_code)));
+      setWatchedCodes(new Set(data.map((d: { fund_code: string }) => d.fund_code)));
     } catch { /* ignore */ }
   };
 
@@ -284,7 +292,7 @@ export default function FundList() {
             if (r.riskMetrics) riskMap[r.code] = r.riskMetrics;
           }
           for (const f of funds) {
-            if (riskMap[f.code]) (f as any).riskMetrics = riskMap[f.code];
+            if (riskMap[f.code]) (f as Fund & { riskMetrics?: unknown }).riskMetrics = riskMap[f.code];
           }
         }
       } catch { }
@@ -368,9 +376,9 @@ export default function FundList() {
     return {
       tooltip: {
         trigger: 'axis' as const,
-        formatter: (params: any) => {
+        formatter: (params: Array<{ axisValue: string; name: string; value: number; color: string; marker: string; seriesName: string }>) => {
           let html = `${params[0]?.axisValue}<br/>`;
-          params.forEach((p: any) => {
+          params.forEach((p) => {
             html += `${p.marker} ${p.seriesName}: ${p.value}%<br/>`;
           });
           return html;
@@ -483,10 +491,10 @@ export default function FundList() {
       { key: 'return1w', label: '近1周收益', ...Object.fromEntries(compareData.map(f => [f.code, safeNum(f, 'return1w')])) },
 
       { key: '_group_risk', label: '风险指标', ...entries('_group') },
-      { key: 'volatility', label: '年化波动率(%)', ...Object.fromEntries(compareData.map(f => [f.code, (f as any).riskMetrics ? (f as any).riskMetrics.volatility : '-'])) },
-      { key: 'maxDrawdown', label: '最大回撤(%)', ...Object.fromEntries(compareData.map(f => [f.code, (f as any).riskMetrics ? (f as any).riskMetrics.maxDrawdown : '-'])) },
-      { key: 'sharpeRatio', label: '夏普比率', ...Object.fromEntries(compareData.map(f => [f.code, (f as any).riskMetrics ? (f as any).riskMetrics.sharpeRatio : '-'])) },
-      { key: 'calmarRatio', label: '卡玛比率', ...Object.fromEntries(compareData.map(f => [f.code, (f as any).riskMetrics ? (f as any).riskMetrics.calmarRatio : '-'])) },
+      { key: 'volatility', label: '年化波动率(%)', ...Object.fromEntries(compareData.map(f => [f.code, (f as Fund & { riskMetrics?: Record<string, number> }).riskMetrics?.['volatility'] ?? '-'] )) },
+      { key: 'maxDrawdown', label: '最大回撤(%)', ...Object.fromEntries(compareData.map(f => [f.code, (f as Fund & { riskMetrics?: Record<string, number> }).riskMetrics?.['maxDrawdown'] ?? '-'] )) },
+      { key: 'sharpeRatio', label: '夏普比率', ...Object.fromEntries(compareData.map(f => [f.code, (f as Fund & { riskMetrics?: Record<string, number> }).riskMetrics?.['sharpeRatio'] ?? '-'] )) },
+      { key: 'calmarRatio', label: '卡玛比率', ...Object.fromEntries(compareData.map(f => [f.code, (f as Fund & { riskMetrics?: Record<string, number> }).riskMetrics?.['calmarRatio'] ?? '-'] )) },
 
       { key: '_group_fee', label: '费率详情', ...entries('_group') },
       { key: 'managementFee', label: '管理费率/年', ...Object.fromEntries(compareData.map(f => [f.code, safeNum(f, 'managementFee')])) },
@@ -539,8 +547,8 @@ export default function FundList() {
       key: 'label',
       width: 160,
       fixed: 'left' as const,
-      render: (text: string, record: any) => {
-        if (record.key.startsWith('_group')) {
+      render: (text: string, record: Record<string, unknown>) => {
+        if (String(record.key).startsWith('_group')) {
           return <span style={{ fontWeight: 700, fontSize: 14, color: 'var(--primary)' }}>{text}</span>;
         }
         return <span style={{ fontWeight: 500 }}>{text}</span>;
@@ -550,29 +558,29 @@ export default function FundList() {
       title: <Link to={`/funds/${fund.code}`} style={{ color: 'var(--primary)' }}>{fund.name}<div style={{ fontSize: 11, color: 'var(--color-text-muted)', fontWeight: 400 }}>{fund.code}</div></Link>,
       dataIndex: fund.code,
       key: fund.code,
-      render: (val: any, record: any) => {
-        if (record.key.startsWith('_group')) return null;
+      render: (val: unknown, record: Record<string, unknown>) => {
+        if (String(record.key).startsWith('_group')) return null;
         if (val === '-' || val === undefined || val === null) return <span style={{ color: 'var(--text-quaternary)' }}>-</span>;
 
-        if (['return1y', 'return6m', 'return3m', 'return1m', 'return1w'].includes(record.key)) {
+        if (['return1y', 'return6m', 'return3m', 'return1m', 'return1w'].includes(String(record.key))) {
           const num = Number(val);
           return <span style={{ color: getReturnColor(num), fontWeight: 600 }}>{formatReturn(num)}</span>;
         }
 
-        if (record.key === 'valuation') return getValuationText(val);
+        if (record.key === 'valuation') return getValuationText(String(val));
 
         if (record.key === 'rating') return <span style={{ color: 'var(--warning)' }}>{'★'.repeat(Number(val) || 0)}</span>;
 
-        if (['managementFee', 'custodyFee', 'serviceFee', 'totalFee'].includes(record.key)) {
+        if (['managementFee', 'custodyFee', 'serviceFee', 'totalFee'].includes(String(record.key))) {
           const num = Number(val);
-          if (isNaN(num)) return val;
+          if (isNaN(num)) return String(val);
           const isHigh = record.key === 'totalFee' && num > 0.8;
           return <span style={{ fontWeight: isHigh ? 700 : 500, color: isHigh ? 'var(--danger)' : undefined }}>{num.toFixed(2)}%</span>;
         }
 
-        if (['pePercentile', 'pbPercentile'].includes(record.key)) {
+        if (['pePercentile', 'pbPercentile'].includes(String(record.key))) {
           const num = Number(val);
-          if (isNaN(num)) return val;
+          if (isNaN(num)) return String(val);
           const color = num < 30 ? 'var(--success)' : num > 70 ? 'var(--danger)' : 'var(--primary)';
           return <span style={{ color, fontWeight: 600 }}>{num.toFixed(1)}%</span>;
         }
@@ -583,7 +591,7 @@ export default function FundList() {
             limited: { color: 'orange', text: '限大额' },
             suspended: { color: 'red', text: '暂停申购' },
           };
-          const s = statusMap[val] || { color: 'default', text: val };
+          const s = statusMap[String(val)] || { color: 'default', text: String(val) };
           return <Tag color={s.color}>{s.text}</Tag>;
         }
 
@@ -593,27 +601,27 @@ export default function FundList() {
             medium: { color: 'blue', text: '中风险' },
             high: { color: 'red', text: '高风险' },
           };
-          const r = riskMap[val] || { color: 'default', text: val };
+          const r = riskMap[String(val)] || { color: 'default', text: String(val) };
           return <Tag color={r.color}>{r.text}</Tag>;
         }
 
         if (record.key === 'shareChange') {
           const num = Number(val);
-          if (isNaN(num)) return val;
+          if (isNaN(num)) return String(val);
           return <span style={{ color: num > 0 ? 'var(--success)' : 'var(--danger)', fontWeight: 600 }}>{num > 0 ? '+' : ''}{num}%</span>;
         }
 
         if (record.key === 'institutionHold') {
           const num = Number(val);
-          if (isNaN(num)) return val;
+          if (isNaN(num)) return String(val);
           return <span style={{ fontWeight: num >= 10 ? 700 : 400, color: num >= 10 ? 'var(--warning)' : undefined }}>{num}%</span>;
         }
 
         if (record.key === 'dailyLimit') {
-          return <span style={{ fontWeight: 600, color: val === '暂停' ? 'var(--danger)' : isDark ? '#e8e8e8' : '#333' }}>{val}</span>;
+          return <span style={{ fontWeight: 600, color: val === '暂停' ? 'var(--danger)' : isDark ? '#e8e8e8' : '#333' }}>{String(val)}</span>;
         }
 
-        if (['recommendation', 'investmentAdvice'].includes(record.key)) {
+        if (['recommendation', 'investmentAdvice'].includes(String(record.key))) {
           const text = String(val);
           return <Tooltip title={text}><span style={{ fontSize: 12 }}>{text.length > 30 ? text.slice(0, 30) + '...' : text}</span></Tooltip>;
         }
@@ -737,7 +745,7 @@ export default function FundList() {
       key: 'holderStructure',
       width: 130,
       sorter: (a: Fund, b: Fund) => (a.institutionHold || 0) - (b.institutionHold || 0),
-      render: (_: any, record: Fund) => {
+      render: (_: unknown, record: Fund) => {
         if (record.institutionHold == null && record.individualHold == null) return <span style={{ color: 'var(--text-quaternary)' }}>-</span>;
         const inst = record.institutionHold ?? 0;
         const indiv = record.individualHold ?? 0;
@@ -782,7 +790,7 @@ export default function FundList() {
         render: (val: string) => {
           if (!val) return <span style={{ color: 'var(--text-quaternary)' }}>-</span>;
           const color = val.includes('低') ? 'var(--success)' : val.includes('高') ? 'var(--danger)' : 'var(--primary)';
-          return <span style={{ color, fontWeight: 600, fontSize: 12 }}>{val}</span>;
+          return <span style={{ color, fontWeight: 600, fontSize: 12 }}>{String(val)}</span>;
         },
       },
       {
@@ -793,7 +801,7 @@ export default function FundList() {
         render: (val: string) => {
           if (!val) return <span style={{ color: 'var(--text-quaternary)' }}>-</span>;
           const color = val.includes('上涨') ? 'var(--success)' : val.includes('反弹') ? 'var(--primary)' : val.includes('跌') ? 'var(--danger)' : isDark ? '#a0a0a0' : '#666';
-          return <span style={{ color, fontSize: 12 }}>{val}</span>;
+          return <span style={{ color, fontSize: 12 }}>{String(val)}</span>;
         },
       },
       {
@@ -817,7 +825,7 @@ export default function FundList() {
       title: '操作',
       key: 'action',
       width: 80,
-      render: (_: any, record: Fund) => (
+      render: (_: unknown, record: Fund) => (
         <Link to={`/funds/${record.code}`}>
           <Button type="link" size="small">详情</Button>
         </Link>
@@ -1055,7 +1063,7 @@ export default function FundList() {
             </Col>
             <Col xs={12} sm={6}>
               <div style={{ textAlign: 'center', padding: 16, background: isDark ? '#111a2c' : '#e6f4ff', borderRadius: 8 }}>
-                <div style={{ fontSize: 28, fontWeight: 700, color: '#1677ff' }}>{goldStats.fees?.avg ? (goldStats.fees.avg * 100).toFixed(2) : '-'}%</div>
+                <div style={{ fontSize: 28, fontWeight: 700, color: '#1677ff' }}>{goldStats.fees?.avg ? goldStats.fees.avg : '-'}%</div>
                 <div style={{ fontSize: 12, color: isDark ? '#a0a0a0' : '#666' }}>平均综合费率</div>
               </div>
             </Col>
@@ -1070,7 +1078,7 @@ export default function FundList() {
             <div style={{ marginTop: 16 }}>
               <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>分类分布</div>
               <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                {goldStats.categories.slice(0, 10).map((cat: any) => (
+                {goldStats.categories.slice(0, 10).map((cat) => (
                   <Tag key={cat.name} color="gold">
                     {cat.name}: {cat.count}只
                   </Tag>
@@ -1084,7 +1092,7 @@ export default function FundList() {
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>估值分布</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {goldStats.analysis.valuation.map((v: any) => (
+                    {goldStats.analysis.valuation.map((v) => (
                       <Tag key={v.name} color={v.name.includes('低') ? 'green' : v.name.includes('高') ? 'red' : 'blue'}>
                         {v.name}: {v.count}只
                       </Tag>
@@ -1096,7 +1104,7 @@ export default function FundList() {
                 <div style={{ flex: 1, minWidth: 200 }}>
                   <div style={{ fontWeight: 600, marginBottom: 8, fontSize: 13 }}>建议分布</div>
                   <div style={{ display: 'flex', flexWrap: 'wrap', gap: 6 }}>
-                    {goldStats.analysis.suggestion.map((s: any) => (
+                    {goldStats.analysis.suggestion.map((s) => (
                       <Tag key={s.name} color={s.name.includes('优先') ? 'green' : s.name.includes('观望') ? 'red' : 'blue'}>
                         {s.name}: {s.count}只
                       </Tag>
@@ -1340,14 +1348,18 @@ export default function FundList() {
               {premiumData && (
                 <>
                   <Card title="风险指标" style={{ marginBottom: 16 }}>
-                    <Table dataSource={premiumData.results} rowKey="code" size="small" pagination={false}
+                    <Table
+                      dataSource={premiumData.results as PremiumRiskRow[]}
+                      rowKey="code"
+                      size="small"
+                      pagination={false}
                       columns={[
                         { title: '基金', dataIndex: 'name' },
-                        { title: '年化波动率', render: (_: any, r: any) => `${r.riskMetrics.volatility}%` },
-                        { title: '最大回撤', render: (_: any, r: any) => <span style={{ color: 'var(--danger)' }}>{r.riskMetrics.maxDrawdown}%</span> },
-                        { title: '夏普比率', render: (_: any, r: any) => <span style={{ color: r.riskMetrics.sharpeRatio > 0 ? 'var(--success)' : 'var(--danger)' }}>{r.riskMetrics.sharpeRatio}</span> },
-                        { title: '卡玛比率', render: (_: any, r: any) => r.riskMetrics.calmarRatio },
-                        { title: '3年持有成本', render: (_: any, r: any) => `${r.feeComparison.cost3y}%` },
+                        { title: '年化波动率', render: (_: unknown, r: PremiumRiskRow) => `${r.riskMetrics?.volatility ?? '-'}%` },
+                        { title: '最大回撤', render: (_: unknown, r: PremiumRiskRow) => <span style={{ color: 'var(--danger)' }}>{r.riskMetrics?.maxDrawdown ?? '-'}%</span> },
+                        { title: '夏普比率', render: (_: unknown, r: PremiumRiskRow) => <span style={{ color: (r.riskMetrics?.sharpeRatio ?? 0) > 0 ? 'var(--success)' : 'var(--danger)' }}>{r.riskMetrics?.sharpeRatio ?? '-'}</span> },
+                        { title: '卡玛比率', render: (_: unknown, r: PremiumRiskRow) => r.riskMetrics?.calmarRatio ?? '-' },
+                        { title: '3年持有成本', render: (_: unknown, r: PremiumRiskRow) => `${r.feeComparison?.cost3y ?? '-'}%` },
                       ]}
                     />
                   </Card>

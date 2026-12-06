@@ -1,5 +1,5 @@
 import type { PortfolioSummary, FundRecord, DcaPlan, Transaction, ReturnsMapResponse, SellResponse, ImportResponse, Fund, User, IndustryAnalysis, HS300Analysis, IndustryRecommendation, BatchPlan, RiskProfile, DCAInput, DCAOutput, StockPickResult } from '../types';
-import type { FundListResponse, CapitalFlowResponse, StatusResponse, GoldFundStats, ValuationTrendResponse, FundCompareResponse, FeeAnalysisResponse, IndustryAllocationResponse, PerformanceAttributionResponse, AssetAccount, AssetAccountsSummaryResponse, WatchlistItem, NewsStatsResponse, AdminUserStatsResponse, AdminNote, AuditLog, AlertRule, SystemEvent, PortfolioOptimizationResponse, MarketOverviewResponse, QuantPicksResponse, Screener, PickHistoryItem, SavedPortfolio, SubscriptionPlansResponse, SubscriptionOrdersResponse, ValuationCenterItem, IndexValuationTrendResponse, CmbProductNavHistoryResponse, SP500AnalysisResponse, SystemMetricsResponse, AdminLogsResponse, AlertHistoryResponse, CorrelationResponse, NewsListResponse, PersonalNewsResponse, MarketEventsResponse, AdminSubscriptionsResponse, LoginLogsResponse, PickHistoryListResponse, FundCompareAnalyzeResponse, FundComparePremiumResponse, HealthCheckResponse, ApiStatsLiveResponse, TableSpaceResponse, DbDetailsResponse, ServerResourcesResponse, OnlineUsersResponse, UserDetailData } from '../types/api';
+import type { FundListResponse, CapitalFlowResponse, StatusResponse, GoldFundStats, ValuationTrendResponse, FundCompareResponse, FeeAnalysisResponse, IndustryAllocationResponse, PerformanceAttributionResponse, AssetAccount, AssetAccountsSummaryResponse, WatchlistItem, NewsStatsResponse, AdminUserStatsResponse, AdminNote, AuditLog, AlertRule, SystemEvent, PortfolioOptimizationResponse, MarketOverviewResponse, QuantPicksResponse, Screener, PickHistoryItem, SavedPortfolio, SubscriptionPlansResponse, SubscriptionOrdersResponse, ValuationCenterItem, IndexValuationTrendResponse, CmbProductNavHistoryResponse, SP500AnalysisResponse, SystemMetricsResponse, AdminLogsResponse, AlertHistoryResponse, CorrelationResponse, NewsListResponse, PersonalNewsResponse, MarketEventsResponse, AdminSubscriptionsResponse, LoginLogsResponse, PickHistoryListResponse, FundCompareAnalyzeResponse, FundComparePremiumResponse, HealthCheckResponse, ApiStatsLiveResponse, TableSpaceResponse, DbDetailsResponse, ServerResourcesResponse, OnlineUsersResponse, UserDetailData, RankResponse, StockPickerBacktestResponse, StrategyCompareDetailResponse, DeepAnalysisDetailResponse } from '../types/api';
 
 // Capacitor 环境使用绝对地址，Web 环境使用相对路径
 const API_BASE = import.meta.env.VITE_API_BASE || '/api';
@@ -760,22 +760,18 @@ export const subscriptionApi = {
 
 export const stockPickerApi = {
   rankFunds: (params: { industry?: string; type?: string; limit?: number; factors?: Record<string, { weight: number }> }) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fetchApi<any>('/stock-picker/rank', { method: 'POST', body: JSON.stringify(params) }),
+    fetchApi<RankResponse>('/stock-picker/rank', { method: 'POST', body: JSON.stringify(params) }),
   getFactors: () => fetchApi<{ factors: Record<string, unknown> }>('/stock-picker/factors'),
   backtest: (codes: string[], days?: number, benchmarkCode?: string) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fetchApi<any>('/stock-picker/backtest', { method: 'POST', body: JSON.stringify({ codes, days, benchmarkCode }) }),
+    fetchApi<StockPickerBacktestResponse>('/stock-picker/backtest', { method: 'POST', body: JSON.stringify({ codes, days, benchmarkCode }) }),
   buildPortfolio: (params: { topN?: number; budget?: number; strategy?: string; factors?: Record<string, { weight: number }>; industry?: string; type?: string }) =>
     fetchApi<PortfolioOptimizationResponse>('/stock-picker/portfolio', { method: 'POST', body: JSON.stringify(params) }),
   getMarketOverview: () =>
     fetchApi<MarketOverviewResponse>('/stock-picker/market-overview'),
   strategyCompare: (params: { industry?: string; type?: string; limit?: number }) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fetchApi<any>('/stock-picker/strategy-compare', { method: 'POST', body: JSON.stringify(params) }),
+    fetchApi<StrategyCompareDetailResponse>('/stock-picker/strategy-compare', { method: 'POST', body: JSON.stringify(params) }),
   deepAnalysis: (codes: string[]) =>
-    // eslint-disable-next-line @typescript-eslint/no-explicit-any
-    fetchApi<any>('/stock-picker/deep-analysis', { method: 'POST', body: JSON.stringify({ codes }) }),
+    fetchApi<DeepAnalysisDetailResponse>('/stock-picker/deep-analysis', { method: 'POST', body: JSON.stringify({ codes }) }),
   quantPicks: () =>
     fetchApi<QuantPicksResponse>('/stock-picker/quant-picks', { method: 'POST' }),
   // 用户持久化

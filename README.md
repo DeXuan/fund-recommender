@@ -1,8 +1,8 @@
 # 个人基金数据看板
 
-<!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
+<!-- 徽章为静态徽章：不依赖 GitHub API，保证在任何网络环境下都能稳定渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.9-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.5.0-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -22,7 +22,7 @@
 
 ### 网页版
 
-🔗 **恭喜发财888.cn** → [https://恭喜发财888.cn:8686/web/](https://xn--888-vw3e05fxyzc07e.cn:8686/web/)
+🔗 **恭喜发财888.cn** → [https://恭喜发财888.cn:9003/web/](https://xn--888-vw3e05fxyzc07e.cn:9003/web/)
 <img width="1914" height="1080" alt="1" src="https://github.com/user-attachments/assets/b25a258e-66e3-4185-b1de-bfc51d790c1d" />
 <img width="1920" height="1080" alt="2" src="https://github.com/user-attachments/assets/055b6b01-00b6-4249-bd96-b8da4362d82d" />
 <img width="1920" height="1080" alt="3" src="https://github.com/user-attachments/assets/9e923e1c-bc31-4a37-9023-4254e07c9b28" />
@@ -87,7 +87,7 @@
                     └─────────────────┘
 ```
 
-> 当前生产域名：`https://恭喜发财888.cn`（新站 `/var/www/jijin85`，PM2 `fund-server-85`，后端 3303，nginx 8686）；旧站已停：`/var/www/jijin`，PM2 `fund-server`，后端 3003。
+> 当前生产环境：`https://恭喜发财888.cn:9003`（`/var/www/jijin821`，PM2 `fund-server-821`，后端 3304，nginx 9003 SSL）；旧站 `/var/www/jijin`（8688/3003）与 `/var/www/jijin85`（8686/3303）保留但非主站。
 
 ## 功能模块
 
@@ -104,7 +104,7 @@
 | 市场估值 | `/web/market` | 指数估值分位、行业推荐、分批建仓计划 |
 | 基金对比 | `/web/fund-compare` | 多只基金横向对比分析 |
 | 事件日历 | `/web/events` | 市场事件日历与新闻推送 |
-| 招行理财 | `/web/cmb-products` | 招商银行理财产品净值追踪 |
+| 招行理财 | `/web/cmb-products` | 招商银行理财产品净值追踪（147 只持仓/自选，近1/3/6月年化、可购额度、赎回规则、状态标签） |
 | 招行理财详情 | `/web/cmb-products/:code` | 单只招行理财产品详情，含净值走势图、风险等级、累计收益 |
 | 用户登录 | `/web/login` | 用户名密码登录、支付宝扫码登录（新用户自动注册） |
 | 关于 | `/web/about` | 应用版本信息、技术栈、版权归属 |
@@ -293,16 +293,17 @@ grep -o 'assets/[a-zA-Z0-9_.-]*\.js' dist/index.html | sort -u
 ## 测试
 
 ```bash
-npm run test          # 前端 128 + 后端 249 + Python 口径 11
+npm run test          # 前端 132 + 后端 256 + Python 口径 11
 npm run test:server   # 只跑后端 node:test
 npm run test:python   # CMB 年化口径回归（unittest）
 npm run test:coverage # 前端覆盖率 + 后端 c8 覆盖率
 npm run lint          # eslint（带 --max-warnings 棘轮，防止警告回涨）
+npm run check:data    # 数据新鲜度自检（净值/主档/招行/指数/板块，过期时退出码 1）
 ```
 
 覆盖范围：
-- 前端 Vitest 128 个（11 个文件，jsdom）；覆盖率门槛 lines 20 / statements 18 / branches 9 / functions 9
-- 后端 node:test 249 个（auth / fund-service / data-fetcher / ai / alipay / 订阅 / 组合分析 / 健康检查 / swagger / 新闻签名）
+- 前端 Vitest 132 个（11 个文件，jsdom）；覆盖率门槛 lines 20 / statements 18 / branches 10 / functions 10
+- 后端 node:test 256 个（auth / fund-service / data-fetcher / ai / alipay / 订阅 / 组合分析 / 健康检查 / 数据新鲜度 / swagger / 新闻签名）
 - Python 11 个：锁定招行理财「简单年化、7 天护栏、回看取点、今年以来回退成立以来」口径
 - E2E Playwright：导航、移动端适配、支付；CI 跑 desktop，本地可用 7 机型
 
@@ -313,17 +314,25 @@ import 阶段崩溃，因此 `src/test/setup.ts` 会在加载 i18n 之前注入�
 
 ## 工程健康度与已知限制
 
-最近一次自评（10 维度）综合 **7.7 / 10**：架构 8.5、数据准确性 8.5、工程流程 8.5、
-安全 8.0、性能 8.0、文档 8.0、UX 7.5、运维 7.5、代码质量 6.5、测试覆盖 6.0。
+最近一次自评（10 维度，v1.5.0）综合 **8.2 / 10**：功能完整度 9.0、数据准确性 8.5、安全性 8.5、
+前端体验 8.5、工程流程 8.5、架构 8.0、性能 8.0、运维 8.0、文档 7.5、测试覆盖 7.5。
 
-已修复的短板：覆盖率脚本挂死、健康端点不可探活、API 文档生产裸奔、1,703 行死代码、
-手动触发招行净值仍调用会卡死的旧脚本/硬编码 python、SSE 连接无上限。
+v1.4.8 ~ v1.5.0 累计修复：覆盖率脚本挂死、健康端点不可探活、API 文档生产裸奔、1,703 行死代码、
+手动触发招行净值调用会卡死的旧脚本、SSE 连接无上限、行业分析页星级负数崩溃、
+全量更新缺 NOT NULL 列导致主档静默过期、净值日期 UTC 回退一天、板块数据周末错标。
+
+v1.5.0 新增：
+- **招行可购额度全链路**：招行接口 `defPurUuq`（申购上限）→ `cmb_products.buy_quota` → API → 前端「可购额度」列（万/亿/不限）
+- **数据新鲜度自检**：`GET /api/health` 返回 `dataFreshness`（60s 缓存，数据库故障不阻塞探活）；`npm run check:data` 可在 cron/部署后执行
+- **ISC LICENSE**、README 部署信息校准
 
 **已知限制（非缺陷，受上游数据约束）：**
 - 招行理财 7 只产品（GD040241 等）官方接口只暴露最近一段净值，「成立以来」= 自最早可得净值以来
 - 6 只浮动管理费产品（接口返回「特殊%」）管理费/综合费率显示 "-"
 - QDII 中 2 只暂停申购产品净值停留在停售日；新成立基金缺近1年/近6月数据属正常
-- 前端语句覆盖率 18.9%，仍偏低；后续按模块补测（组合/选股/CMB 路由）
+- 「可购额度」为**产品级申购上限**；招行 App 中按账户显示的「剩余可购额度」需登录态，公开接口不提供
+- 前端行覆盖率 21.0%，仍偏低；后续按模块补测（组合/选股/CMB 路由）
+- `npm audit` 在 npmmirror 镜像不可用（镜像未实现 audit 接口），依赖安全扫描需切换到官方 registry
 
 **质量债务基线（棘轮锁定，不随迭代增长）：** 578 条 ESLint 警告（436 条 `no-explicit-any`，v1.4.9 已从 508 削减 72 条：SystemMonitor/UserManagement 全量类型化）。
 新增代码不允许提高该基线；存量按模块逐步替换为具体类型。
@@ -438,7 +447,9 @@ sha1 → md5 生成 `sign` 参数，否则 403。签名逻辑在 `server/news-fe
 
 **自选清单：** `scripts/cmb_holdings_snapshot.json` 是产品名/赎回规则/状态标签/
 近1月·近3月年化收益的单一数据源，改动后运行 `node scripts/import-cmb-holdings.cjs`。
-净值、净值日期、风险等级由抓取脚本维护，导入不会覆盖。近1月/近3月优先展示清单快照
+净值、净值日期、风险等级由抓取脚本维护，导入不会覆盖；可购额度（`buy_quota`）由抓取
+脚本从 `getSAProductDetail` 的 `defPurUuq`（产品申购上限，元）同步，导入脚本同样不覆盖。
+近1月/近3月优先展示清单快照
 （与招行 App 一致），近6月/今年以来/成立以来由净值历史年化计算；区间不足 7 天不年化。
 
 **收益口径：** 区间收益率优先用累计净值（`cumulative_nav`）计算——分红除权会让单位净值
@@ -545,7 +556,7 @@ bash /var/www/fix-permission.sh  # 修复 403 权限错误
 | 服务存活 | `pm2 list` | `fund-server-*` 均为 online |
 | 探活（免登录） | `curl https://<域名>/api/health` | 200，返回 `status/version/uptimeSeconds` |
 | API 文档门控 | `curl -o /dev/null -w '%{http_code}' https://<域名>/api/docs/json` | 生产 404；需公开时设 `DOCS_PUBLIC=true` |
-| 回归测试 | `npm test` | 前端 128 + 后端 249 + Python 11 全通过 |
+| 回归测试 | `npm test` | 前端 132 + 后端 256 + Python 11 全通过 |
 
 > **nginx 注意：** `location /web/` 块内一旦出现自己的 `add_header`，server 级的 `add_header`
 > 会全部失效（nginx 的继承规则）。安全头必须写在 `location` 块内，或改用 `include` 片段统一注入。

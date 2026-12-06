@@ -1,3 +1,4 @@
+import type { RankedFund, DeepAnalysisItem, StockPickerBacktestResponse, StrategyCompareDetailResponse, QuantPicksResponse } from '../../types/api';
 import { RiseOutlined, SafetyOutlined, BarChartOutlined, ThunderboltOutlined, AimOutlined, RocketOutlined, FundOutlined } from '@ant-design/icons';
 
 export const FACTOR_META: Record<string, { label: string; desc: string; color: string; icon: React.ReactNode }> = {
@@ -15,18 +16,18 @@ export const STRATEGIES = [
   { label: '价值猎手', value: 'value', factors: { return1y: 0.20, fee: 0.15, scale: 0.10, momentum: 0.10, valuation: 0.45 }, icon: <AimOutlined />, desc: '重估值，寻找低估机会' },
 ];
 
-export function getScatterOption(results: any[]) {
+export function getScatterOption(results: RankedFund[]) {
   if (results.length === 0) return null;
   return {
     tooltip: {
-      formatter: (p: any) => `<b>${p.data.name}</b><br/>评分：${p.data.value[3]}<br/>收益：${p.data.value[1].toFixed(1)}%<br/>费率：${p.data.value[0]}%<br/>规模：${p.data.value[2].toFixed(1)}亿`,
+      formatter: (p: { data: { name: string; value: number[] } }) => `<b>${p.data.name}</b><br/>评分：${p.data.value[3]}<br/>收益：${p.data.value[1].toFixed(1)}%<br/>费率：${p.data.value[0]}%<br/>规模：${p.data.value[2].toFixed(1)}亿`,
     },
     grid: { left: 60, right: 30, top: 40, bottom: 50 },
     xAxis: { type: 'value', name: '综合费率(%)', nameLocation: 'center', nameGap: 30 },
     yAxis: { type: 'value', name: '近1年收益(%)', nameLocation: 'center', nameGap: 40 },
     series: [{
       type: 'scatter',
-      data: results.slice(0, 50).map((r: any) => ({
+      data: results.slice(0, 50).map((r: RankedFund) => ({
         name: r.fund.name,
         value: [r.fund.totalFee || 0.5, r.fund.return1y || 0, r.fund.scale || 1, r.score],
         itemStyle: { color: r.score >= 70 ? '#52c41a' : r.score >= 50 ? '#1677ff' : '#faad14' },
@@ -42,7 +43,7 @@ export function getIndustryPieOption(industryStats: Record<string, any> | null, 
     .map(([name, s]) => ({ name: `${name}(${s.count})`, value: s.count, avgScore: s.avgScore, avgReturn: s.avgReturn }))
     .sort((a, b) => b.value - a.value);
   return {
-    tooltip: { formatter: (p: any) => `${p.data.name}<br/>平均评分：${p.data.avgScore}<br/>平均收益：${p.data.avgReturn}%` },
+    tooltip: { formatter: (p: { data: { name: string; avgScore: number; avgReturn: number } }) => `${p.data.name}<br/>平均评分：${p.data.avgScore}<br/>平均收益：${p.data.avgReturn}%` },
     series: [{
       type: 'pie', radius: ['35%', '65%'], center: ['50%', '50%'],
       itemStyle: { borderRadius: 6, borderColor: isDark ? '#1a1a2e' : '#fff', borderWidth: 2 },
@@ -52,7 +53,7 @@ export function getIndustryPieOption(industryStats: Record<string, any> | null, 
   };
 }
 
-export function getMomentumOption(results: any[]) {
+export function getMomentumOption(results: RankedFund[]) {
   const top10 = results.slice(0, 10);
   if (top10.length === 0) return null;
   return {
@@ -60,19 +61,19 @@ export function getMomentumOption(results: any[]) {
     legend: { data: ['近1周', '近1月', '近3月'], top: 0 },
     grid: { left: 100, right: 20, top: 40, bottom: 20 },
     xAxis: { type: 'value', name: '%' },
-    yAxis: { type: 'category', data: top10.map((r: any) => r.fund.name.slice(0, 8)), inverse: true },
+    yAxis: { type: 'category', data: top10.map((r: RankedFund) => r.fund.name.slice(0, 8)), inverse: true },
     series: [
-      { name: '近1周', type: 'bar', data: top10.map((r: any) => r.fund.return1w || 0), itemStyle: { color: '#1677ff' } },
-      { name: '近1月', type: 'bar', data: top10.map((r: any) => r.fund.return1m || 0), itemStyle: { color: '#52c41a' } },
-      { name: '近3月', type: 'bar', data: top10.map((r: any) => r.fund.return3m || 0), itemStyle: { color: '#faad14' } },
+      { name: '近1周', type: 'bar', data: top10.map((r: RankedFund) => r.fund.return1w || 0), itemStyle: { color: '#1677ff' } },
+      { name: '近1月', type: 'bar', data: top10.map((r: RankedFund) => r.fund.return1m || 0), itemStyle: { color: '#52c41a' } },
+      { name: '近3月', type: 'bar', data: top10.map((r: RankedFund) => r.fund.return3m || 0), itemStyle: { color: '#faad14' } },
     ],
   };
 }
 
-export function getBacktestOption(backtestData: any) {
+export function getBacktestOption(backtestData: StockPickerBacktestResponse) {
   if (!backtestData) return null;
   return {
-    tooltip: { trigger: 'axis', formatter: (params: any) => { const d = params[0]?.axisValue || ''; return `${d}<br/>${params.map((p: any) => `${p.marker} ${p.seriesName}: ${p.value.toFixed(2)}`).join('<br/>')}`; } },
+    tooltip: { trigger: 'axis', formatter: (params: Array<{ axisValue: string; marker: string; seriesName: string; value: number }>) => { const d = params[0]?.axisValue || ''; return `${d}<br/>${params.map((p) => `${p.marker} ${p.seriesName}: ${p.value.toFixed(2)}`).join('<br/>')}`; } },
     legend: { data: ['Top5等权组合', '沪深300基准'], top: 0 },
     grid: { left: 60, right: 20, top: 40, bottom: 30 },
     xAxis: { type: 'category', data: backtestData.dates, axisLabel: { formatter: (v: string) => v.slice(5) } },
@@ -84,7 +85,7 @@ export function getBacktestOption(backtestData: any) {
   };
 }
 
-export function getStrategyRadarOption(strategyData: any) {
+export function getStrategyRadarOption(strategyData: StrategyCompareDetailResponse) {
   if (!strategyData) return null;
   const stratNames = Object.keys(strategyData.strategies);
   const stratLabels: Record<string, string> = { aggressive: '激进进攻', balanced: '均衡配置', conservative: '稳健防守', value: '价值猎手' };
@@ -117,7 +118,7 @@ export function getStrategyRadarOption(strategyData: any) {
   };
 }
 
-export function getStrategyBarOption(strategyData: any) {
+export function getStrategyBarOption(strategyData: StrategyCompareDetailResponse) {
   if (!strategyData) return null;
   const stratNames = Object.keys(strategyData.strategies);
   const stratLabels: Record<string, string> = { aggressive: '激进进攻', balanced: '均衡配置', conservativeGMD: '稳健防守', value: '价值猎手' };
@@ -134,7 +135,7 @@ export function getStrategyBarOption(strategyData: any) {
   };
 }
 
-export function getDeepRadarOption(item: any) {
+export function getDeepRadarOption(item: DeepAnalysisItem) {
   return {
     radar: {
       indicator: [
@@ -167,7 +168,7 @@ export function getDeepRadarOption(item: any) {
   };
 }
 
-export function getQuantFactorOption(quantData: any) {
+export function getQuantFactorOption(quantData: QuantPicksResponse) {
   if (!quantData || quantData.picks.length === 0) return null;
   const top5 = quantData.picks.slice(0, 5);
   const factorNames = ['收益', '费率', '规模', '动量', '稳定性', '估值'];
@@ -175,27 +176,27 @@ export function getQuantFactorOption(quantData: any) {
   const colors = ['#1677ff', '#52c41a', '#faad14', '#eb2f96', '#722ed1', '#13c2c2'];
   return {
     tooltip: { trigger: 'axis' },
-    legend: { data: top5.map((f: any) => f.name.slice(0, 6)), top: 0 },
+    legend: { data: top5.map((f) => f.name.slice(0, 6)), top: 0 },
     grid: { left: 80, right: 20, top: 40, bottom: 20 },
     xAxis: { type: 'value', max: 100 },
     yAxis: { type: 'category', data: factorNames },
-    series: top5.map((f: any, i: number) => ({
+    series: top5.map((f, i) => ({
       name: f.name.slice(0, 6),
       type: 'bar',
       stack: 'total',
-      data: factorKeys.map(k => f.breakdown[k] || 0),
+      data: factorKeys.map((k) => f.breakdown[k as keyof typeof f.breakdown] || 0),
       itemStyle: { color: colors[i] },
     })),
   };
 }
 
-export function getQuantIndustryPieOption(quantData: any, isDark: boolean) {
+export function getQuantIndustryPieOption(quantData: QuantPicksResponse, isDark: boolean) {
   if (!quantData || !quantData.industryStats) return null;
   const data = Object.entries(quantData.industryStats)
-    .map(([name, s]: any) => ({ name: `${name}(${s.count})`, value: s.count, avgScore: s.avgScore }))
+    .map(([name, s]) => ({ name: `${name}(${s.count})`, value: s.count, avgScore: s.avgScore }))
     .sort((a, b) => b.value - a.value);
   return {
-    tooltip: { formatter: (p: any) => `${p.data.name}<br/>平均评分：${p.data.avgScore}` },
+    tooltip: { formatter: (p: { data: { name: string; avgScore: number } }) => `${p.data.name}<br/>平均评分：${p.data.avgScore}` },
     series: [{
       type: 'pie', radius: ['35%', '65%'],
       itemStyle: { borderRadius: 6, borderColor: isDark ? '#1a1a2e' : '#fff', borderWidth: 2 },
@@ -205,7 +206,7 @@ export function getQuantIndustryPieOption(quantData: any, isDark: boolean) {
   };
 }
 
-export function getRadarOption(item: any, isDark: boolean) {
+export function getRadarOption(item: RankedFund, isDark: boolean) {
   return {
     radar: {
       indicator: Object.entries(FACTOR_META).map(([, f]) => ({ name: f.label, max: 100 })),
@@ -215,7 +216,7 @@ export function getRadarOption(item: any, isDark: boolean) {
     series: [{
       type: 'radar',
       data: [{
-        value: Object.keys(FACTOR_META).map(k => item.breakdown[k] || 0),
+        value: Object.keys(FACTOR_META).map(k => item.breakdown[k as keyof RankedFund['breakdown']] || 0),
         name: item.fund.name,
         areaStyle: { opacity: 0.25, color: '#1677ff' },
         lineStyle: { color: '#1677ff', width: 2 },

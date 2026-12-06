@@ -1,5 +1,6 @@
 import { useState, useEffect, useMemo } from 'react';
 import { Card, Table, Select, Slider, Button, Space, Tag, Typography, Row, Col, Spin, message, Tooltip, Statistic, Segmented, Progress, Modal, InputNumber, Descriptions, Tabs, Empty, Grid } from 'antd';
+import type { ColumnsType } from 'antd/es/table';
 import { FundOutlined, TrophyOutlined, ReloadOutlined, RocketOutlined, ThunderboltOutlined, SafetyOutlined, BarChartOutlined, FireOutlined, AimOutlined, LineChartOutlined, WalletOutlined, StarOutlined, StarFilled, ExperimentOutlined, GlobalOutlined, DashboardOutlined, PieChartOutlined, StockOutlined, FundProjectionScreenOutlined, CrownOutlined, SearchOutlined, HistoryOutlined } from '@ant-design/icons';
 import ReactECharts from 'echarts-for-react';
 import { useNavigate } from 'react-router-dom';
@@ -8,6 +9,7 @@ import { useAuth } from '../contexts/AuthContext';
 import { useTheme } from '../contexts/ThemeContext';
 import { formatReturn, getReturnColor } from '../utils/format';
 import { FundRatingBadge, NLScreenerInput, CustomFactorPanel, PickHistoryTab, ProBadge } from '../components/stock-picker';
+import type { StockPickerBacktestResponse, PortfolioOptimizationResponse, MarketOverviewResponse, StrategyCompareDetailResponse, DeepAnalysisDetailResponse, QuantPicksResponse, RankedFund, IndustryRankStat, QuantPickItem, DeepAnalysisItem, PortfolioAllocationItem, StrategyTopFund } from '../types/api';
 import { FACTOR_META, STRATEGIES, getScatterOption, getIndustryPieOption, getMomentumOption, getBacktestOption, getStrategyRadarOption, getStrategyBarOption, getDeepRadarOption, getQuantFactorOption, getQuantIndustryPieOption, getRadarOption } from '../components/stock-picker/chartOptions';
 import { StockPickerHeader } from '../components/stock-picker/StockPickerHeader';
 
@@ -32,30 +34,30 @@ export default function StockPicker() {
   const [viewMode, setViewMode] = useState<'cards' | 'table'>('cards');
 
   // 高级功能状态
-  const [backtestData, setBacktestData] = useState<any>(null);
+  const [backtestData, setBacktestData] = useState<StockPickerBacktestResponse | null>(null);
   const [backtestLoading, setBacktestLoading] = useState(false);
   const [portfolioModal, setPortfolioModal] = useState(false);
-  const [portfolioData, setPortfolioData] = useState<any>(null);
+  const [portfolioData, setPortfolioData] = useState<PortfolioOptimizationResponse | null>(null);
   const [portfolioLoading, setPortfolioLoading] = useState(false);
   const [budget, setBudget] = useState(10000);
   const [watchedCodes, setWatchedCodes] = useState<Set<string>>(new Set());
   const [industryStats, setIndustryStats] = useState<Record<string, { count: number; avgScore: number; avgReturn: number }> | null>(null);
 
   // 市场环境状态
-  const [marketData, setMarketData] = useState<any>(null);
+  const [marketData, setMarketData] = useState<MarketOverviewResponse | null>(null);
   const [marketLoading, setMarketLoading] = useState(false);
 
   // 策略对比状态
-  const [strategyData, setStrategyData] = useState<any>(null);
+  const [strategyData, setStrategyData] = useState<StrategyCompareDetailResponse | null>(null);
   const [strategyLoading, setStrategyLoading] = useState(false);
 
   // 深度分析状态
-  const [deepData, setDeepData] = useState<any>(null);
+  const [deepData, setDeepData] = useState<DeepAnalysisDetailResponse | null>(null);
   const [deepLoading, setDeepLoading] = useState(false);
   const [deepCodes, setDeepCodes] = useState<string>('');
 
   // 量化精选状态
-  const [quantData, setQuantData] = useState<any>(null);
+  const [quantData, setQuantData] = useState<QuantPicksResponse | null>(null);
   const [quantLoading, setQuantLoading] = useState(false);
 
   // 指数温度状态（保留 state 声明位置，后续功能扩展时使用）
@@ -82,7 +84,7 @@ export default function StockPicker() {
   const loadWatchlist = async () => {
     try {
       const data = await watchlistApi.getList();
-      setWatchedCodes(new Set((data || []).map((w: any) => w.fund_code)));
+      setWatchedCodes(new Set((data || []).map((w: { fund_code: string }) => w.fund_code)));
     } catch (e) {
       console.error('加载自选列表失败:', e);
     }
@@ -110,7 +112,7 @@ export default function StockPicker() {
     try {
       const strat = strategyOverride || strategy;
       const stratData = STRATEGIES.find(s => s.value === strat);
-      const params: any = { limit: filters.limit };
+      const params: { industry?: string; type?: string; limit?: number; factors?: Record<string, { weight: number }> } = { limit: filters.limit };
       if (filters.industry) params.industry = filters.industry;
       if (filters.type) params.type = filters.type;
       // 优先使用自定义因子（SVIP），否则使用策略因子
@@ -158,7 +160,7 @@ export default function StockPicker() {
     setPortfolioLoading(true);
     try {
       const stratData = STRATEGIES.find(s => s.value === strategy);
-      const params: any = { topN: 5, budget, strategy };
+      const params: { topN?: number; budget?: number; strategy?: string; factors?: Record<string, { weight: number }>; industry?: string; type?: string } = { topN: 5, budget, strategy };
       if (stratData) {
         params.factors = {};
         for (const [k, w] of Object.entries(stratData.factors)) params.factors[k] = { weight: w };
@@ -260,24 +262,24 @@ export default function StockPicker() {
   const momentumOption = useMemo(() => getMomentumOption(results), [results]);
 
   // 回测曲线图
-  const backtestOption = useMemo(() => getBacktestOption(backtestData), [backtestData]);
+  const backtestOption = useMemo(() => backtestData ? getBacktestOption(backtestData) : null, [backtestData]);
 
   // 策略对比雷达图
-  const strategyRadarOption = useMemo(() => getStrategyRadarOption(strategyData), [strategyData]);
+  const strategyRadarOption = useMemo(() => strategyData ? getStrategyRadarOption(strategyData) : null, [strategyData]);
 
   // 策略对比柱状图
-  const strategyBarOption = useMemo(() => getStrategyBarOption(strategyData), [strategyData]);
+  const strategyBarOption = useMemo(() => strategyData ? getStrategyBarOption(strategyData) : null, [strategyData]);
 
   // 深度分析指标雷达图
-  const deepRadarOption = (item: any) => getDeepRadarOption(item);
+  const deepRadarOption = (item: DeepAnalysisItem) => getDeepRadarOption(item);
 
   // 量化精选因子得分图
-  const quantFactorOption = useMemo(() => getQuantFactorOption(quantData), [quantData]);
+  const quantFactorOption = useMemo(() => quantData ? getQuantFactorOption(quantData) : null, [quantData]);
 
   // 量化精选行业分布
-  const quantIndustryPieOption = useMemo(() => getQuantIndustryPieOption(quantData, isDark), [quantData, isDark]);
+  const quantIndustryPieOption = useMemo(() => quantData ? getQuantIndustryPieOption(quantData, isDark) : null, [quantData, isDark]);
 
-  const radarOption = (item: any) => getRadarOption(item, isDark);
+  const radarOption = (item: RankedFund) => getRadarOption(item, isDark);
 
   // 计算统计数据（必须在早期返回之前调用所有 hooks）
   const stats = useMemo(() => {
@@ -293,7 +295,7 @@ export default function StockPicker() {
   const marketSentiment = useMemo(() => {
     if (!industryStats) return { label: '未知', color: '#8c8c8c' };
     const totalIndustries = Object.keys(industryStats).length;
-    const upIndustries = Object.values(industryStats).filter((s: any) => s.avgReturn > 0).length;
+    const upIndustries = Object.values(industryStats).filter((s) => s.avgReturn > 0).length;
     const ratio = totalIndustries > 0 ? upIndustries / totalIndustries : 0;
     if (ratio >= 0.7) return { label: '强势', color: '#52c41a' };
     if (ratio >= 0.5) return { label: '偏强', color: '#73d13d' };
@@ -314,38 +316,38 @@ export default function StockPicker() {
   }
 
   const top3 = results.slice(0, 3);
-  const tableColumns: any[] = [
-    { title: '排名', width: 60, render: (_: any, __: any, i: number) => <span style={{ fontWeight: 600, color: i < 3 ? '#faad14' : undefined }}>{i < 3 ? <TrophyOutlined /> : null} {i + 1}</span> },
-    { title: '基金名称', dataIndex: ['fund', 'name'], width: 170, render: (v: string, r: any) => <a onClick={() => navigate(`/funds/${r.fund.code}`)} style={{ fontWeight: 500 }}>{v}</a> },
+  const tableColumns: ColumnsType<RankedFund> = [
+    { title: '排名', width: 60, render: (_: unknown, __: unknown, i: number) => <span style={{ fontWeight: 600, color: i < 3 ? '#faad14' : undefined }}>{i < 3 ? <TrophyOutlined /> : null} {i + 1}</span> },
+    { title: '基金名称', dataIndex: ['fund', 'name'], width: 170, render: (v: string, r: RankedFund) => <a onClick={() => navigate(`/funds/${r.fund.code}`)} style={{ fontWeight: 500 }}>{v}</a> },
     { title: '代码', dataIndex: ['fund', 'code'], width: 70 },
     { title: '行业', dataIndex: ['fund', 'industry'], width: 70 },
-    { title: <span>评分 {!isSVIP && <ProBadge isSVIP={isSVIP} size="small" />}</span>, dataIndex: 'score', width: 120, sorter: (a: any, b: any) => a.score - b.score, render: (v: number, r: any) => (
+    { title: <span>评分 {!isSVIP && <ProBadge isSVIP={isSVIP} size="small" />}</span>, dataIndex: 'score', width: 120, sorter: (a: RankedFund, b: RankedFund) => a.score - b.score, render: (v: number, r: RankedFund) => (
       <div style={{ display: 'flex', alignItems: 'center', gap: 4 }}>
         <Progress percent={v} size="small" strokeColor={v >= 70 ? '#52c41a' : v >= 50 ? '#1677ff' : '#faad14'} format={() => <b>{v}</b>} />
         {r.rating && <FundRatingBadge rating={r.rating} size="small" />}
       </div>
     ) },
-    { title: '近1年', dataIndex: ['fund', 'return1y'], width: 70, sorter: (a: any, b: any) => (a.fund.return1y || 0) - (b.fund.return1y || 0), render: (v: number) => <span style={{ color: getReturnColor(v), fontWeight: 500 }}>{formatReturn(v)}</span> },
+    { title: '近1年', dataIndex: ['fund', 'return1y'], width: 70, sorter: (a: RankedFund, b: RankedFund) => (a.fund.return1y || 0) - (b.fund.return1y || 0), render: (v: number) => <span style={{ color: getReturnColor(v), fontWeight: 500 }}>{formatReturn(v)}</span> },
     { title: '近6月', dataIndex: ['fund', 'return6m'], width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
     { title: '近3月', dataIndex: ['fund', 'return3m'], width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
     { title: '近1月', dataIndex: ['fund', 'return1m'], width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
-    { title: '费率', dataIndex: ['fund', 'totalFee'], width: 70, render: (v: number, r: any) => (
+    { title: '费率', dataIndex: ['fund', 'totalFee'], width: 70, render: (v: number, r: RankedFund) => (
       <Tooltip title={<div style={{ fontSize: 12, lineHeight: 1.8 }}>管理费：{r.fund.mgmtFee}%<br/>托管费：{r.fund.custodyFee}%<br/>综合费率：{v}%</div>}>
         <span style={{ borderBottom: '1px dashed #999', cursor: 'help' }}>{v}%</span>
       </Tooltip>
     ) },
     { title: '规模(亿)', dataIndex: ['fund', 'scale'], width: 65, render: (v: number) => Number(v || 0).toFixed(1) },
     {
-      title: '因子得分', width: 200, render: (_: any, r: any) => (
-        <Tooltip title={<div style={{ fontSize: 12, lineHeight: 2 }}><div style={{ fontWeight: 600, marginBottom: 4 }}>综合评分：{r.score}分</div>{Object.entries(FACTOR_META).map(([k, f]) => <div key={k}>{f.icon} <span style={{ color: f.color }}>{f.label}</span>：<b>{r.breakdown[k] || 0}</b>/100 — {f.desc}</div>)}</div>} placement="topLeft">
+      title: '因子得分', width: 200, render: (_: unknown, r: RankedFund) => (
+        <Tooltip title={<div style={{ fontSize: 12, lineHeight: 2 }}><div style={{ fontWeight: 600, marginBottom: 4 }}>综合评分：{r.score}分</div>{Object.entries(FACTOR_META).map(([k, f]) => <div key={k}>{f.icon} <span style={{ color: f.color }}>{f.label}</span>：<b>{r.breakdown[k as keyof RankedFund['breakdown']] || 0}</b>/100 — {f.desc}</div>)}</div>} placement="topLeft">
           <div style={{ display: 'flex', gap: 2, height: 20, alignItems: 'flex-end' }}>
-            {Object.entries(FACTOR_META).map(([k, f]) => <Tooltip key={k} title={`${f.label}: ${r.breakdown[k] || 0}分`} placement="top"><div style={{ width: 32, height: `${Math.max(3, (r.breakdown[k] || 0) / 100 * 20)}px`, background: f.color, borderRadius: 2 }} /></Tooltip>)}
+            {Object.entries(FACTOR_META).map(([k, f]) => <Tooltip key={k} title={`${f.label}: ${r.breakdown[k as keyof RankedFund['breakdown']] || 0}分`} placement="top"><div style={{ width: 32, height: `${Math.max(3, (r.breakdown[k as keyof RankedFund['breakdown']] || 0) / 100 * 20)}px`, background: f.color, borderRadius: 2 }} /></Tooltip>)}
           </div>
         </Tooltip>
       ),
     },
     { title: '推荐理由', dataIndex: 'reasoning', ellipsis: true, width: 180 },
-    { title: '操作', width: 60, render: (_: any, r: any) => <Tooltip title={watchedCodes.has(r.fund.code) ? '取消自选' : '加自选'}><Button type="text" size="small" icon={watchedCodes.has(r.fund.code) ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />} onClick={(e) => toggleWatchlist(r.fund.code, e)} /></Tooltip> },
+    { title: '操作', width: 60, render: (_: unknown, r: RankedFund) => <Tooltip title={watchedCodes.has(r.fund.code) ? '取消自选' : '加自选'}><Button type="text" size="small" icon={watchedCodes.has(r.fund.code) ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />} onClick={(e) => toggleWatchlist(r.fund.code, e)} /></Tooltip> },
   ];
 
   // 手机精简主排名表列：只留 排名/名称/评分/近1年/操作
@@ -501,7 +503,7 @@ export default function StockPicker() {
 
       {/* 排名区域 */}
       <Card bordered={false} title={<Space><BarChartOutlined style={{ color: '#1677ff' }} /> 全部排名 <Tag color="blue" style={{ borderRadius: 4 }}>{results.length}只</Tag></Space>}
-        extra={<Segmented options={[{ label: '卡片视图', value: 'cards' }, { label: '表格视图', value: 'table' }]} value={viewMode} onChange={v => setViewMode(v as any)} />}
+        extra={<Segmented options={[{ label: '卡片视图', value: 'cards' }, { label: '表格视图', value: 'table' }]} value={viewMode} onChange={v => setViewMode(v as 'cards' | 'table')} />}
         style={{ borderRadius: 10 }}>
         {viewMode === 'cards' ? (
           <Row gutter={[16, 16]}>
@@ -596,10 +598,10 @@ export default function StockPicker() {
               pagination={false}
               columns={[
                 { title: '行业', dataIndex: 'industry', width: 100 },
-                { title: '入选基金数', dataIndex: 'count', width: 100, sorter: (a: any, b: any) => a.count - b.count },
-                { title: '平均评分', dataIndex: 'avgScore', width: 100, sorter: (a: any, b: any) => a.avgScore - b.avgScore, render: (v: number) => <span style={{ fontWeight: 600, color: v >= 70 ? '#52c41a' : v >= 50 ? '#1677ff' : '#faad14' }}>{v}</span> },
-                { title: '平均收益', dataIndex: 'avgReturn', width: 100, sorter: (a: any, b: any) => a.avgReturn - b.avgReturn, render: (v: number) => <span style={{ color: getReturnColor(v), fontWeight: 500 }}>{formatReturn(v)}</span> },
-                { title: '操作', width: 80, render: (_: any, r: any) => <Button size="small" type="link" onClick={() => { setFilters(f => ({ ...f, industry: r.industry })); setActiveTab('rank'); handleRank(); }}>查看基金</Button> },
+                { title: '入选基金数', dataIndex: 'count', width: 100, sorter: (a: IndustryRankStat & { industry: string }, b: IndustryRankStat & { industry: string }) => a.count - b.count },
+                { title: '平均评分', dataIndex: 'avgScore', width: 100, sorter: (a: IndustryRankStat & { industry: string }, b: IndustryRankStat & { industry: string }) => a.avgScore - b.avgScore, render: (v: number) => <span style={{ fontWeight: 600, color: v >= 70 ? '#52c41a' : v >= 50 ? '#1677ff' : '#faad14' }}>{v}</span> },
+                { title: '平均收益', dataIndex: 'avgReturn', width: 100, sorter: (a: IndustryRankStat & { industry: string }, b: IndustryRankStat & { industry: string }) => a.avgReturn - b.avgReturn, render: (v: number) => <span style={{ color: getReturnColor(v), fontWeight: 500 }}>{formatReturn(v)}</span> },
+                { title: '操作', width: 80, render: (_: unknown, r: IndustryRankStat & { industry: string }) => <Button size="small" type="link" onClick={() => { setFilters(f => ({ ...f, industry: r.industry })); setActiveTab('rank'); handleRank(); }}>查看基金</Button> },
               ]}
             />
           </Card>
@@ -616,12 +618,12 @@ export default function StockPicker() {
           {/* 主要指数 */}
           <Card bordered={false} title={<Space><GlobalOutlined style={{ color: '#1677ff' }} /> 主要指数估值</Space>} size="small" style={{ marginBottom: 16, borderRadius: 10 }}>
             <Row gutter={16}>
-              {marketData.indices.map((idx: any) => (
+              {marketData.indices.map((idx) => (
                 <Col xs={12} sm={8} md={4} key={idx.code}>
                   <Card size="small" bordered={false} style={{ background: isDark ? 'rgba(255,255,255,0.04)' : '#fafafa', borderRadius: 8, textAlign: 'center' }}>
                     <div style={{ fontWeight: 600, fontSize: 14, marginBottom: 4 }}>{idx.name}</div>
-                    <div style={{ fontSize: 20, fontWeight: 700, color: idx.change_percent > 0 ? '#cf1322' : idx.change_percent < 0 ? '#3f8600' : '#666' }}>{idx.price}</div>
-                    <div style={{ fontSize: 12, color: idx.change_percent > 0 ? '#cf1322' : idx.change_percent < 0 ? '#3f8600' : '#999' }}>{idx.change_percent > 0 ? '+' : ''}{idx.change_percent}%</div>
+                    <div style={{ fontSize: 20, fontWeight: 700, color: Number(idx.change_percent) > 0 ? '#cf1322' : Number(idx.change_percent) < 0 ? '#3f8600' : '#666' }}>{idx.price}</div>
+                    <div style={{ fontSize: 12, color: Number(idx.change_percent) > 0 ? '#cf1322' : Number(idx.change_percent) < 0 ? '#3f8600' : '#999' }}>{Number(idx.change_percent) > 0 ? '+' : ''}{idx.change_percent}%</div>
                     <div style={{ marginTop: 4 }}>
                       <Tag color={idx.valuation === '低估' ? 'green' : idx.valuation === '合理' ? 'blue' : idx.valuation === '高估' ? 'red' : 'default'} style={{ fontSize: 11 }}>{idx.valuation}</Tag>
                     </div>
@@ -659,13 +661,13 @@ export default function StockPicker() {
           {marketData.sectors && marketData.sectors.length > 0 && (
             <Card bordered={false} title={<Space><BarChartOutlined style={{ color: '#faad14' }} /> 板块涨跌幅</Space>} size="small" style={{ marginBottom: 16, borderRadius: 10 }}>
               <ReactECharts option={{
-                tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].name}<br/>涨跌：${p[0].value}%` },
+                tooltip: { trigger: 'axis', formatter: (p: Array<{ name: string; value: number }>) => `${p[0].name}<br/>涨跌：${p[0].value}%` },
                 grid: { left: 100, right: 30, top: 10, bottom: 30 },
                 xAxis: { type: 'value', name: '%' },
-                yAxis: { type: 'category', data: marketData.sectors.slice(0, 15).map((s: any) => s.name), inverse: true },
+                yAxis: { type: 'category', data: marketData.sectors.slice(0, 15).map((s) => s.name), inverse: true },
                 series: [{
                   type: 'bar',
-                  data: marketData.sectors.slice(0, 15).map((s: any) => ({ value: s.change_percent, itemStyle: { color: s.change_percent > 0 ? '#cf1322' : '#3f8600' } })),
+                  data: marketData.sectors.slice(0, 15).map((s) => ({ value: s.change_percent, itemStyle: { color: Number(s.change_percent) > 0 ? '#cf1322' : '#3f8600' } })),
                   barWidth: 14,
                   label: { show: true, position: 'right', formatter: '{c}%', fontSize: 11 },
                 }],
@@ -687,8 +689,8 @@ export default function StockPicker() {
                   { title: '低估', dataIndex: 'lowCount', width: 50, render: (v: number) => <Tag color="green">{v}</Tag> },
                   { title: '合理', dataIndex: 'fairCount', width: 50, render: (v: number) => <Tag color="blue">{v}</Tag> },
                   { title: '高估', dataIndex: 'highCount', width: 50, render: (v: number) => <Tag color="red">{v}</Tag> },
-                  { title: '平均收益', dataIndex: 'avgReturn1y', width: 80, sorter: (a: any, b: any) => a.avgReturn1y - b.avgReturn1y, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
-                  { title: '估值状态', width: 100, render: (_: any, r: any) => {
+                  { title: '平均收益', dataIndex: 'avgReturn1y', width: 80, sorter: (a: MarketOverviewResponse['industryValuation'][number], b: MarketOverviewResponse['industryValuation'][number]) => a.avgReturn1y - b.avgReturn1y, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
+                  { title: '估值状态', width: 100, render: (_: unknown, r: MarketOverviewResponse['industryValuation'][number]) => {
                     const ratio = r.fundCount > 0 ? r.lowCount / r.fundCount : 0;
                     return ratio > 0.4 ? <Tag color="green">整体低估</Tag> : ratio > 0.2 ? <Tag color="blue">估值合理</Tag> : <Tag color="orange">偏高估</Tag>;
                   }},
@@ -708,7 +710,7 @@ export default function StockPicker() {
         <>
           {/* 策略概览 */}
           <Row gutter={16} style={{ marginBottom: 16 }}>
-            {Object.entries(strategyData.strategies).map(([name, s]: any) => {
+            {Object.entries(strategyData.strategies).map(([name, s]) => {
               const strat = STRATEGIES.find(st => st.value === name);
               const colors: Record<string, string> = { aggressive: '#ff4d4f', balanced: '#1677ff', conservative: '#52c41a', value: '#faad14' };
               return (
@@ -746,7 +748,7 @@ export default function StockPicker() {
             <Card bordered={false} title={<Space><FundOutlined style={{ color: '#eb2f96' }} /> 策略重叠度分析</Space>} size="small" style={{ marginBottom: 16, borderRadius: 10 }}>
               <Text type="secondary" style={{ fontSize: 12, display: 'block', marginBottom: 12 }}>不同策略选出的Top10基金之间的重叠程度，重叠越高说明策略越相似</Text>
               <Row gutter={16}>
-                {Object.entries(strategyData.overlap).map(([key, o]: any) => {
+                {Object.entries(strategyData.overlap).map(([key, o]) => {
                   const [a, b] = key.split('_');
                   const labels: Record<string, string> = { aggressive: '激进', balanced: '均衡', conservative: '稳健', value: '价值' };
                   return (
@@ -764,7 +766,7 @@ export default function StockPicker() {
           )}
 
           {/* 各策略Top基金 */}
-          {Object.entries(strategyData.strategies).map(([name, s]: any) => {
+          {Object.entries(strategyData.strategies).map(([name, s]) => {
             const strat = STRATEGIES.find(st => st.value === name);
             const colors: Record<string, string> = { aggressive: '#ff4d4f', balanced: '#1677ff', conservative: '#52c41a', value: '#faad14' };
             return (
@@ -775,8 +777,8 @@ export default function StockPicker() {
                   size="small"
                   pagination={false}
                   columns={[
-                    { title: '排名', width: 50, render: (_: any, __: any, i: number) => i + 1 },
-                    { title: '基金', dataIndex: 'name', render: (v: string, r: any) => <a onClick={() => navigate(`/funds/${r.code}`)}>{v}</a> },
+                    { title: '排名', width: 50, render: (_: unknown, __: unknown, i: number) => i + 1 },
+                    { title: '基金', dataIndex: 'name', render: (v: string, r: StrategyTopFund) => <a onClick={() => navigate(`/funds/${r.code}`)}>{v}</a> },
                     { title: '行业', dataIndex: 'industry', width: 80 },
                     { title: '评分', dataIndex: 'score', width: 70, render: (v: number) => <span style={{ fontWeight: 600, color: v >= 70 ? '#52c41a' : '#1677ff' }}>{v}</span> },
                     { title: '近1年', dataIndex: 'return1y', width: 70, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
@@ -813,7 +815,7 @@ export default function StockPicker() {
         <>
           {/* 指标概览 */}
           <Row gutter={16} style={{ marginBottom: 16 }}>
-            {deepData.results.map((item: any) => (
+            {deepData.results.map((item) => (
               <Col xs={24} sm={12} lg={8} key={item.code}>
                 <Card bordered={false} size="small" style={{ borderRadius: 10, marginBottom: 8 }}>
                   <div style={{ display: 'flex', justifyContent: 'space-between', alignItems: 'center', marginBottom: 8 }}>
@@ -849,7 +851,7 @@ export default function StockPicker() {
 
           {/* 雷达图 */}
           <Row gutter={16} style={{ marginBottom: 16 }}>
-            {deepData.results.map((item: any) => (
+            {deepData.results.map((item) => (
               <Col xs={24} sm={12} key={item.code}>
                 <Card bordered={false} title={<Space><AimOutlined /> {item.name} 风险指标雷达</Space>} size="small" style={{ borderRadius: 10, marginBottom: 8 }}>
                   <ReactECharts option={deepRadarOption(item)} style={{ height: 250 }} theme={isDark ? 'dark' : undefined} />
@@ -859,16 +861,16 @@ export default function StockPicker() {
           </Row>
 
           {/* 月度收益 */}
-          {deepData.results.map((item: any) => (
+          {deepData.results.map((item) => (
             <Card key={item.code} bordered={false} title={<Space><LineChartOutlined /> {item.name} 月度收益走势</Space>} size="small" style={{ marginBottom: 12, borderRadius: 10 }}>
               <ReactECharts option={{
-                tooltip: { trigger: 'axis', formatter: (p: any) => `${p[0].axisValue}<br/>收益：${p[0].value}%` },
+                tooltip: { trigger: 'axis', formatter: (p: Array<{ axisValue: string; value: number }>) => `${p[0].axisValue}<br/>收益：${p[0].value}%` },
                 grid: { left: 50, right: 20, top: 20, bottom: 30 },
-                xAxis: { type: 'category', data: item.monthlyReturns.map((m: any) => m.month) },
+                xAxis: { type: 'category', data: item.monthlyReturns.map((m) => m.month) },
                 yAxis: { type: 'value', name: '%' },
                 series: [{
                   type: 'bar',
-                  data: item.monthlyReturns.map((m: any) => ({ value: m.return, itemStyle: { color: m.return > 0 ? '#cf1322' : '#3f8600' } })),
+                  data: item.monthlyReturns.map((m) => ({ value: m.return, itemStyle: { color: m.return > 0 ? '#cf1322' : '#3f8600' } })),
                   barWidth: 20,
                 }],
               }} style={{ height: 200 }} theme={isDark ? 'dark' : undefined} />
@@ -901,7 +903,7 @@ export default function StockPicker() {
             {[
               { title: '扫描总数', value: quantData.totalScanned, suffix: '只', color: '#1677ff' },
               { title: '通过筛选', value: quantData.passedFilter, suffix: '只', color: '#52c41a' },
-              { title: '精选Top20均分', value: (quantData.picks.reduce((s: number, p: any) => s + (Number(p.score) || 0), 0) / quantData.picks.length).toFixed(1), suffix: '分', color: '#faad14' },
+              { title: '精选Top20均分', value: (quantData.picks.reduce((s: number, p) => s + (Number(p.score) || 0), 0) / quantData.picks.length).toFixed(1), suffix: '分', color: '#faad14' },
               { title: '覆盖行业', value: Object.keys(quantData.industryStats).length, suffix: '个', color: '#722ed1' },
             ].map((s, i) => (
               <Col xs={12} sm={6} key={i}>
@@ -937,26 +939,26 @@ export default function StockPicker() {
               pagination={false}
               scroll={{ x: isMobile ? 500 : 1000 }}
               columns={[
-                { title: '排名', width: 50, render: (_: any, __: any, i: number) => <span style={{ fontWeight: 600, color: i < 3 ? '#faad14' : undefined }}>{i < 3 ? <TrophyOutlined /> : null} {i + 1}</span> },
-                { title: '基金名称', dataIndex: 'name', width: 160, render: (v: string, r: any) => <a onClick={() => navigate(`/funds/${r.code}`)} style={{ fontWeight: 500 }}>{v}</a> },
+                { title: '排名', width: 50, render: (_: unknown, __: unknown, i: number) => <span style={{ fontWeight: 600, color: i < 3 ? '#faad14' : undefined }}>{i < 3 ? <TrophyOutlined /> : null} {i + 1}</span> },
+                { title: '基金名称', dataIndex: 'name', width: 160, render: (v: string, r: QuantPickItem) => <a onClick={() => navigate(`/funds/${r.code}`)} style={{ fontWeight: 500 }}>{v}</a> },
                 { title: '代码', dataIndex: 'code', width: 70 },
                 { title: '行业', dataIndex: 'industry', width: 70 },
-                { title: '评分', dataIndex: 'score', width: 80, sorter: (a: any, b: any) => a.score - b.score, render: (v: number) => <Progress percent={v} size="small" strokeColor={v >= 70 ? '#52c41a' : '#1677ff'} format={() => <b>{v}</b>} /> },
+                { title: '评分', dataIndex: 'score', width: 80, sorter: (a: QuantPickItem, b: QuantPickItem) => a.score - b.score, render: (v: number) => <Progress percent={v} size="small" strokeColor={v >= 70 ? '#52c41a' : '#1677ff'} format={() => <b>{v}</b>} /> },
                 { title: '近1年', dataIndex: 'return1y', width: 70, render: (v: number) => <span style={{ color: getReturnColor(v), fontWeight: 500 }}>{formatReturn(v)}</span> },
                 { title: '近6月', dataIndex: 'return6m', width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
                 { title: '近3月', dataIndex: 'return3m', width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
                 { title: '费率', dataIndex: 'totalFee', width: 60, render: (v: number) => `${Number(v || 0)}%` },
                 { title: '规模(亿)', dataIndex: 'scale', width: 65, render: (v: number) => Number(v || 0).toFixed(1) },
-                { title: '因子得分', width: 180, render: (_: any, r: any) => (
+                { title: '因子得分', width: 180, render: (_: unknown, r: QuantPickItem) => (
                   <div style={{ display: 'flex', gap: 2, height: 16, alignItems: 'flex-end' }}>
-                    {['return', 'fee', 'scale', 'momentum', 'stability', 'valuation'].map((k, i) => {
+                    {(['return', 'fee', 'scale', 'momentum', 'stability', 'valuation'] as const).map((k, i) => {
                       const colors = ['#1677ff', '#52c41a', '#faad14', '#eb2f96', '#722ed1', '#13c2c2'];
                       return <Tooltip key={k} title={`${k}: ${r.breakdown[k] || 0}分`}><div style={{ flex: 1, height: `${Math.max(2, (r.breakdown[k] || 0) / 100 * 16)}px`, background: colors[i], borderRadius: 1 }} /></Tooltip>;
                     })}
                   </div>
                 ) },
                 { title: '推荐理由', dataIndex: 'reasoning', ellipsis: true, width: 200 },
-                { title: '操作', width: 60, render: (_: any, r: any) => <Tooltip title={watchedCodes.has(r.code) ? '取消自选' : '加自选'}><Button type="text" size="small" icon={watchedCodes.has(r.code) ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />} onClick={(e) => toggleWatchlist(r.code, e)} /></Tooltip> },
+                { title: '操作', width: 60, render: (_: unknown, r: QuantPickItem) => <Tooltip title={watchedCodes.has(r.code) ? '取消自选' : '加自选'}><Button type="text" size="small" icon={watchedCodes.has(r.code) ? <StarFilled style={{ color: '#faad14' }} /> : <StarOutlined />} onClick={(e) => toggleWatchlist(r.code, e)} /></Tooltip> },
               ]}
             />
           </Card>
@@ -986,13 +988,13 @@ export default function StockPicker() {
             </Descriptions>
             <Table dataSource={portfolioData.allocation} rowKey="code" size="small" pagination={false}
               columns={[
-                { title: '基金', dataIndex: 'name', render: (v: string, r: any) => <a onClick={() => navigate(`/funds/${r.code}`)}>{v}</a> },
+                { title: '基金', dataIndex: 'name', render: (v: string, r: PortfolioAllocationItem) => <a onClick={() => navigate(`/funds/${r.code}`)}>{v}</a> },
                 { title: '代码', dataIndex: 'code', width: 70 },
                 { title: '行业', dataIndex: 'industry', width: 70 },
                 { title: '评分', dataIndex: 'score', width: 60, render: (v: number) => <span style={{ fontWeight: 600, color: v >= 70 ? '#52c41a' : v >= 50 ? '#1677ff' : '#faad14' }}>{v}</span> },
                 { title: '近1年', dataIndex: 'return1y', width: 70, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
                 { title: '近6月', dataIndex: 'return6m', width: 65, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
-                { title: '费率', dataIndex: 'totalFee', width: 70, render: (v: number, r: any) => (
+                { title: '费率', dataIndex: 'totalFee', width: 70, render: (v: number, r: PortfolioAllocationItem) => (
                   <Tooltip title={`管理费 ${r.mgmtFee}% + 托管费 ${r.custodyFee}%`}>
                     <span style={{ borderBottom: '1px dashed #999', cursor: 'help' }}>{v}%</span>
                   </Tooltip>
@@ -1074,12 +1076,12 @@ export default function StockPicker() {
             </Descriptions>
             <Table dataSource={portfolioData.allocation} rowKey="code" size="small" pagination={false}
               columns={[
-                { title: '基金', dataIndex: 'name', render: (v: string, r: any) => <a onClick={() => { setPortfolioModal(false); navigate(`/funds/${r.code}`); }}>{v}</a> },
+                { title: '基金', dataIndex: 'name', render: (v: string, r: PortfolioAllocationItem) => <a onClick={() => { setPortfolioModal(false); navigate(`/funds/${r.code}`); }}>{v}</a> },
                 { title: '代码', dataIndex: 'code', width: 70 },
                 { title: '行业', dataIndex: 'industry', width: 70 },
                 { title: '评分', dataIndex: 'score', width: 60, render: (v: number) => <span style={{ fontWeight: 600, color: v >= 70 ? '#52c41a' : v >= 50 ? '#1677ff' : '#faad14' }}>{v}</span> },
                 { title: '近1年', dataIndex: 'return1y', width: 70, render: (v: number) => <span style={{ color: getReturnColor(v) }}>{formatReturn(v)}</span> },
-                { title: '费率', dataIndex: 'totalFee', width: 70, render: (v: number, r: any) => (
+                { title: '费率', dataIndex: 'totalFee', width: 70, render: (v: number, r: PortfolioAllocationItem) => (
                   <Tooltip title={`管理费 ${r.mgmtFee}% + 托管费 ${r.custodyFee}%`}>
                     <span style={{ borderBottom: '1px dashed #999', cursor: 'help' }}>{v}%</span>
                   </Tooltip>

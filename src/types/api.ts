@@ -114,8 +114,11 @@ export interface CmbProductDetail extends CmbProduct {
 
 export interface GoldFundStats {
   total: number;
-  byCategory: Record<string, number>;
-  avgReturn1y: number;
+  categories: Array<{ name: string; count: number; avgScale: string; avgFee: string }>;
+  returns: { avg1y: string | null; avg6m: string | null; avg3m: string | null; max1y: string | null; min1y: string | null };
+  fees: { avg: string | null; min: string | null; max: string | null };
+  scale: { total: string; avg: string; max: string };
+  analysis: { valuation: Array<{ name: string; count: number }>; suggestion: Array<{ name: string; count: number }> };
 }
 
 export interface GoalPlanningResponse {
@@ -355,20 +358,64 @@ export interface BacktestResponse {
   availableBenchmarks: { code: string; name: string }[];
 }
 
+export interface PortfolioAllocationItem {
+  code: string;
+  name: string;
+  industry: string;
+  score: number;
+  breakdown: Record<string, number>;
+  return1y: number;
+  return6m: number;
+  return3m: number;
+  totalFee: number;
+  mgmtFee: number;
+  custodyFee: number;
+  scale: number;
+  manager: string;
+  reasoning?: string;
+  amount: number;
+  weight: number;
+}
+
 export interface PortfolioOptimizationResponse {
-  allocation: { code: string; name: string; weight: number; amount: number }[];
+  allocation: PortfolioAllocationItem[];
   totalBudget: number;
   perFund: number;
   strategy: string;
   factors: Record<string, number>;
 }
 
+export interface MarketOverviewIndex {
+  code: string;
+  name: string;
+  price: string;
+  change_percent: string;
+  pe: string;
+  pb: string;
+  pe_percentile: string;
+  pb_percentile: string;
+  valuation: string;
+  suggestion: string;
+}
+
+export interface MarketOverviewSector {
+  name: string;
+  change_percent: string;
+  volume: string;
+  leading_stock: string;
+}
+
 export interface MarketOverviewResponse {
-  indices: MarketIndex[];
-  sectors: Sector[];
+  indices: MarketOverviewIndex[];
+  sectors: MarketOverviewSector[];
   capitalFlow: CapitalFlowResponse;
-  industryValuation: { industry: string; pePercentile: number; pbPercentile: number }[];
-  sentiment: { score: number; level: string };
+  industryValuation: Array<{
+    industry: string; fundCount: number; lowCount: number; fairCount: number; highCount: number; avgReturn1y: number;
+  }>;
+  sentiment: {
+    totalFunds: number; upRatio1w: number; upRatio1m: number; upRatio3m: number;
+    avgReturn1w: number; avgReturn1m: number; avgReturn3m: number;
+  };
 }
 
 export interface StrategyCompareResponse {
@@ -389,11 +436,28 @@ export interface DeepAnalysisResponse {
   }[];
 }
 
+export interface QuantPickItem {
+  code: string;
+  name: string;
+  type: string;
+  industry: string;
+  manager: string;
+  score: number;
+  breakdown: { return: number; fee: number; scale: number; momentum: number; stability: number; valuation: number };
+  return1y: number;
+  return6m: number;
+  return3m: number;
+  return1m: number;
+  totalFee: number;
+  scale: number;
+  reasoning: string;
+}
+
 export interface QuantPicksResponse {
-  picks: StockPickResult[];
+  picks: QuantPickItem[];
   totalScanned: number;
   passedFilter: number;
-  industryStats: { industry: string; count: number }[];
+  industryStats: Record<string, { count: number; avgScore: number; totalScore: number }>;
   criteria: Record<string, number | string>;
 }
 
@@ -611,7 +675,13 @@ export interface FundCompareAnalyzeResponse {
 export interface FundComparePremiumResponse {
   results: unknown[];
   attribution: Record<string, unknown>;
-  recommendation: Record<string, unknown>;
+  recommendation: {
+    shortTerm: string;
+    mediumTerm: string;
+    longTerm: string;
+    lowestFee: string;
+    [key: string]: unknown;
+  };
 }
 
 export { type Fund, type FundDetail, type MarketIndex, type IndustryAnalysis, type HS300Analysis, type PortfolioSummary, type PortfolioHolding, type User, type RiskProfile, type DCAInput, type DCAOutput };
@@ -832,3 +902,102 @@ export interface AdminLogEntry {
   level: string;
   message: string;
 }
+
+// ===== 选股助手（/stock-picker/*，v1.5.0 从后端路由实测形状） =====
+
+export interface FundRatingDetail {
+  grade: string;
+  label: string;
+  strengths: string[];
+  weaknesses: string[];
+}
+
+export interface RankedFund {
+  fund: {
+    code: string; name: string; type: string; industry: string;
+    nav: number; return1y: number; return6m: number; return3m: number; return1m: number; return1w: number;
+    totalFee: number; mgmtFee: number; custodyFee: number; scale: number; rating: number; manager: string;
+  };
+  score: number;
+  breakdown: { return1y: number; fee: number; scale: number; momentum: number; valuation: number };
+  rating?: FundRatingDetail;
+  reasoning: string;
+}
+
+export interface IndustryRankStat {
+  count: number;
+  avgScore: number;
+  avgReturn: number;
+}
+
+export interface RankResponse {
+  ranked: RankedFund[];
+  total: number;
+  factors: Record<string, { weight: number }>;
+  industryStats: Record<string, IndustryRankStat>;
+}
+
+export interface StockPickerBacktestSummary {
+  portReturn: number;
+  benchReturn: number;
+  alpha: number;
+  maxDrawdown: number;
+  winRate: number;
+  days: number;
+  funds: number;
+}
+
+export interface StockPickerBacktestResponse {
+  dates: string[];
+  portfolio: number[];
+  benchmark: number[];
+  summary: StockPickerBacktestSummary;
+  benchmarkCode: string;
+  benchmarkName: string;
+  availableBenchmarks: Array<{ code: string; name: string }>;
+}
+
+export interface StrategyTopFund {
+  code: string;
+  name: string;
+  industry: string;
+  score: number;
+  breakdown: Record<string, number>;
+  return1y: number;
+  totalFee: number;
+}
+
+export interface StrategyResult {
+  topFunds: StrategyTopFund[];
+  avgScore: number;
+  avgReturn: number;
+  top1Score: number;
+  top1Name: string;
+}
+
+export interface StrategyCompareDetailResponse {
+  strategies: Record<string, StrategyResult>;
+  overlap: Record<string, { common: number; rate: number }>;
+  totalFunds: number;
+}
+
+export interface DeepAnalysisItem {
+  code: string;
+  name: string;
+  type: string;
+  industry: string;
+  manager: string;
+  scale: number;
+  totalFee: number;
+  metrics: {
+    annualizedReturn: number; annualizedVol: number; sharpe: number; calmar: number; sortino: number;
+    maxDrawdown: number; winRate: number; profitLossRatio: number; maxConsecutiveDown: number; totalReturn: number;
+  };
+  monthlyReturns: Array<{ month: string; start: number; end: number; return: number }>;
+  navHistory: Array<{ date: string; nav: number }>;
+}
+
+export interface DeepAnalysisDetailResponse {
+  results: DeepAnalysisItem[];
+}
+

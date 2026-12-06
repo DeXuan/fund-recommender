@@ -7,7 +7,7 @@ import {
 } from '@ant-design/icons';
 import type { ColumnsType } from 'antd/es/table';
 import { fundApi } from '../services/api';
-import { getReturnColor } from '../utils/format';
+import { getReturnColor, formatBuyQuota } from '../utils/format';
 
 const { Title, Text } = Typography;
 
@@ -20,6 +20,7 @@ interface CMBProduct {
   investment_period: string;
   redeem_rule: string;
   status_tags: string[];
+  buy_quota: number | null;
   unit_nav: number | null;
   nav_date: string | null;
   return_1m: number | null;
@@ -50,6 +51,14 @@ function formatReturnNode(val: number | null): React.ReactNode {
   const color = getReturnColor(val);
   const prefix = val >= 0 ? '+' : '';
   return <span style={{ color, fontWeight: 600 }}>{prefix}{val.toFixed(2)}%</span>;
+}
+
+// 可购额度：defPurUuq 申购上限（元）；≥100亿视为不限
+function formatQuota(val: number | null): React.ReactNode {
+  const text = formatBuyQuota(val);
+  if (text === '-') return <Text type="secondary">-</Text>;
+  if (text === '不限') return <Tag color="green">不限</Tag>;
+  return <Text strong style={{ color: 'var(--primary)' }}>{text}</Text>;
 }
 
 const personalColumns: ColumnsType<CMBProduct> = [
@@ -134,6 +143,15 @@ const personalColumns: ColumnsType<CMBProduct> = [
         ))}
       </Space>
     ) : <Text type="secondary">-</Text>),
+  },
+  {
+    title: '可购额度',
+    dataIndex: 'buy_quota',
+    key: 'buy_quota',
+    width: 100,
+    align: 'right',
+    sorter: (a, b) => (a.buy_quota ?? -1) - (b.buy_quota ?? -1),
+    render: formatQuota,
   },
   {
     title: '最新净值',

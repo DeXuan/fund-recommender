@@ -1,6 +1,6 @@
 {
   "name": "fund-recommender",
-  "version": "1.4.9",
+  "version": "1.5.0",
   "description": "个人基金数据看板",
   "type": "module",
   "scripts": {
@@ -15,7 +15,7 @@
     "test:coverage": "vitest run --coverage && npm run test:server:coverage",
     "test:server": "node --test --test-force-exit server/__tests__/*.test.cjs",
     "test:server:coverage": "c8 --reporter=text node --test --test-force-exit server/__tests__/*.test.cjs",
-    "lint": "eslint src/ server/ --max-warnings 578",
+    "lint": "eslint src/ server/ --max-warnings 454",
     "lint:fix": "eslint src/ server/ --fix",
     "format": "prettier --write \"src/**/*.{ts,tsx,css}\"",
     "generate-alipay-keys": "node scripts/generate-alipay-keys.cjs",
@@ -23,7 +23,8 @@
     "cap:build": "CAPACITOR=true vite build --mode capacitor && npx cap sync android",
     "cap:apk": "cd android && JAVA_HOME=\"C:/Program Files/Android/Android Studio/jbr\" ./gradlew assembleDebug",
     "prepare": "git config core.hooksPath .githooks || true",
-    "test:python": "python3 -m unittest discover -s scripts/test -p \"test_*.py\""
+    "test:python": "python3 -m unittest discover -s scripts/test -p \"test_*.py\"",
+    "check:data": "node scripts/check-data-freshness.cjs"
   },
   "keywords": [],
   "author": "",

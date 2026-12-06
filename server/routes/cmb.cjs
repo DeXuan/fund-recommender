@@ -26,7 +26,7 @@ router.get('/api/cmb-products', handler(async () => {
 
   const prodResult = await pool.query(
     `SELECT product_code, product_name, risk_level, product_status, investment_period, redeem_rule, status_tags,
-            return_1m_snapshot, return_3m_snapshot,
+            return_1m_snapshot, return_3m_snapshot, buy_quota,
             nav, nav_date, return_1m, return_3m, return_6m, return_1y, updated_at
      FROM cmb_products ORDER BY product_code`
   );
@@ -71,6 +71,7 @@ router.get('/api/cmb-products', handler(async () => {
       investment_period: r.investment_period || '',
       redeem_rule: r.redeem_rule || '',
       status_tags: tags,
+      buy_quota: r.buy_quota != null ? parseFloat(r.buy_quota) : null,
       unit_nav: unitNav, nav_date: navDate,
       return_1m: return1m, return_3m: return3m, return_6m: return6m,
       return_ytd: returnYtd, return_since: returnSince,

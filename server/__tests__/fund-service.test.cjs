@@ -613,7 +613,9 @@ describe('updateSectorData', () => {
   it('循环插入并使用今天日期', async () => {
     queryImpl = () => ({ rows: [] });
     await updateSectorData([{ name: '医药', change: 1.5, volume: '1000', leadingStock: '恒瑞' }]);
-    const today = new Date().toISOString().split('T')[0];
+    // 与 updateSectorData 实现同口径（本地日期），避免 UTC 与本地跨天时测试偶发失败
+    const now = new Date();
+    const today = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, '0')}-${String(now.getDate()).padStart(2, '0')}`;
     assert.ok(queries[0].sql.includes('INSERT INTO sector_data'));
     assert.deepEqual(queries[0].params, ['医药', 1.5, '1000', '恒瑞', today]);
   });

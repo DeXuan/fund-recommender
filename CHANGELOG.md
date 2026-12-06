@@ -4,6 +4,37 @@
 
 ## [Unreleased]
 
+## [1.5.0] — 2026-12-06
+
+第三轮全面自评（10 维度综合 **8.2 / 10**）后的优化与发布版本。
+
+### Added
+- **招行理财「可购额度」全链路**：`getSAProductDetail` 的 `defPurUuq`（申购上限，元；≥100 亿视为不限）→ 爬虫 `fetch_detail` → `cmb_products.buy_quota` → `/api/cmb-products` → 前端「可购额度」列（万/亿/不限）。147 只产品全部入库（37 只不限、110 只有限）
+- **数据新鲜度自检**：新增 `server/utils/data-freshness.cjs`（净值/主档/招行/指数/板块五维阈值判定）；`GET /api/health` 增加 `dataFreshness` 字段（60s 缓存，数据库异常不影响探活返回 200）；新增 `npm run check:data`（`scripts/check-data-freshness.cjs`，过期时退出码 1，可挂 cron）
+- **LICENSE**（ISC，与 package.json 一致）
+- 数据库迁移 `007_cmb_buy_quota.cjs`：`buy_quota` 列 + `fund_nav(nav_date DESC)` 索引
+- 前端 `formatBuyQuota()` 提取到 `utils/format.ts` 并补 4 个单测（此前格式化逻辑内嵌组件不可测）
+
+### Fixed
+- **每日全量更新缺 `industry` 列（静默失败数月）**：`fetchAllCuratedFundsData` 的 `funds` INSERT 漏 NOT NULL 列导致全部写入失败；补齐后实测全量更新 **6535/6538 成功**，6536 只主档当天刷新
+- **`funds.valuation` 被业绩比较基准文本污染**：2363 行迁移到新列 `benchmark`，估值恢复枚举；评分代码补认 `极低/偏低/偏高`（原只认 3 个值，导致 98.1% 基金估值因子恒为中性）
+- **净值日期 UTC 回退一天**（基金 + 招行两处）：统一 `fmtDate()` 本地日期
+- **板块/估值历史周末错标交易日**：新增 `getLastTradingDate()`（新浪行情真实交易日，失败回退最近工作日）
+- 招行手动更新端点统一走 `PYTHON_BIN` + session 爬虫（此前的旧翻页脚本会卡死）
+
+### Data
+- 基金历史净值回填：6527 只 × 近 550 天 = **229.7 万行**；250+ 天历史的基金 11 → **6124 只**，回测窗口由 122 天提升至 182 天
+- 基金全量刷新：6536 只主档、6538 只净值/收益率更新至最近交易日
+- 招行 147 只产品：净值、年化（1m/3m/6m）、可购额度全部刷新
+
+### Changed
+- 覆盖率门槛：branches 9 → 10、functions 9 → 10（实测 21.0% lines / 10.9% branches / 10.4% functions）
+- README：校准生产环境信息（jijin821 / 9003 / 3304）、移除私有仓库说明、补充可购额度与数据新鲜度、测试数量更新（132 + 256 + 11）
+
+### Verified
+- 本地：前端 132/132、后端 256/256、Python 11/11、tsc 干净、lint 0 error、build 通过
+- 生产：全站多设备冒烟 + API 自动化套件（含可购额度/数据新鲜度断言）全部通过
+
 ## [1.4.9] — 2026-12-06
 
 针对 v1.4.8 自评遗留短板（代码质量 6.5 分）的第二轮优化。
