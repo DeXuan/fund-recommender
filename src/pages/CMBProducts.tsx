@@ -325,6 +325,10 @@ export default function CMBProducts() {
           scroll={{ x: 1600 }}
           size="middle"
         />
+        <Text type="secondary" style={{ display: 'block', marginTop: 12, fontSize: 12 }}>
+          年化收益率 = 区间收益率 × 365 ÷ 天数（与招行 App 口径一致）；产品成立不足对应区间时显示 “-”。
+          近1月/近3月优先采用招行 App 展示值，其余按累计净值计算。
+        </Text>
       </Card>
     </div>
   );

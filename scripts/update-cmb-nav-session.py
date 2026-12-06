@@ -339,17 +339,15 @@ def calc_period_return(current_nav, start_nav):
 
 
 def annualize_return(period_return, days):
-    """区间涨跌幅 → 年化收益率: ((1 + r) ^ (365/days) - 1) * 100
+    """区间涨跌幅 → 年化收益率: 区间收益率 × 365 / 天数（简单年化）
 
-    理财 App 展示的「近1月年化」「成立以来年化」都是年化口径。区间不足 7 天时
-    年化会把一天的波动放大成极端值，直接返回 None。
+    用招行 App 展示的近1月/近3月年化反推口径：简单年化 MAE 0.005pp，
+    复利年化 MAE 0.021pp（113354A App 5.92% vs 复利 6.08%），故采用简单年化。
+    区间不足 7 天时年化会把一天波动放大成极端值，直接返回 None。
     """
     if period_return is None or not days or days < 7:
         return None
-    base = 1 + period_return / 100.0
-    if base <= 0:
-        return None
-    value = (base ** (365.0 / days) - 1) * 100
+    value = period_return * 365.0 / days
     return round(max(min(value, 9999), -9999), 4)
 
 
@@ -419,14 +417,18 @@ def compute_and_store_period_returns(conn):
                 (current_date - datetime.strptime(nav6m['date'], '%Y-%m-%d')).days if nav6m else None,
             )
 
+            first_nav = history[0]
+
             ytd_start = f"{current_date.year}-01-01"
             nav_ytd = find_nav_near_date(history, ytd_start)
+            # 产品在今年成立时没有年初净值，今年以来按成立以来计算（行业惯例）
+            if nav_ytd is None:
+                nav_ytd = first_nav
             return_ytd = annualize_return(
-                calc_period_return(current_nav, nav_ytd['nav'] if nav_ytd else None),
-                (current_date - datetime.strptime(nav_ytd['date'], '%Y-%m-%d')).days if nav_ytd else None,
+                calc_period_return(current_nav, nav_ytd['nav']),
+                (current_date - datetime.strptime(nav_ytd['date'], '%Y-%m-%d')).days,
             )
 
-            first_nav = history[0]
             return_since = annualize_return(
                 calc_period_return(current_nav, first_nav['nav']),
                 (current_date - datetime.strptime(first_nav['date'], '%Y-%m-%d')).days,
@@ -455,9 +457,19 @@ def main():
     parser.add_argument('--days', type=int, default=DEFAULT_DAYS)
     parser.add_argument('--dry-run', action='store_true')
     parser.add_argument('--code', action='append', default=[])
+    parser.add_argument('--recalc-only', action='store_true', help='仅重算年化收益，不抓取净值')
     args = parser.parse_args()
 
     load_env()
+
+    if args.recalc_only:
+        conn = get_db_connection()
+        try:
+            compute_and_store_period_returns(conn)
+        finally:
+            conn.close()
+        return 0
+
     codes = load_codes(args.code)
     since = None if args.full else date.today() - timedelta(days=args.days)
 

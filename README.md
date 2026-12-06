@@ -2,7 +2,7 @@
 
 <!-- 徽章全部为静态：仓库为私有，GitHub API / Actions badge 对匿名访问均不可读，动态徽章无法渲染 -->
 [![CI](https://img.shields.io/badge/CI-passing-brightgreen?style=flat-square&logo=github)](https://github.com/DeXuan/fund-recommender/actions)
-[![Version](https://img.shields.io/badge/Version-1.4.5-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
+[![Version](https://img.shields.io/badge/Version-1.4.6-blue?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![License](https://img.shields.io/badge/License-ISC-purple?style=flat-square)](https://github.com/DeXuan/fund-recommender)
 [![Language](https://img.shields.io/badge/Language-TypeScript-blue?style=flat-square&logo=typescript&logoColor=white)](https://github.com/DeXuan/fund-recommender)
 [![Frameworks](https://img.shields.io/badge/React-19-61dafb?style=flat-square&logo=react&logoColor=white)](https://react.dev)
@@ -417,9 +417,15 @@ sha1 → md5 生成 `sign` 参数，否则 403。签名逻辑在 `server/news-fe
 （与招行 App 一致），近6月/今年以来/成立以来由净值历史年化计算；区间不足 7 天不年化。
 
 **收益口径：** 区间收益率优先用累计净值（`cumulative_nav`）计算——分红除权会让单位净值
-跳水，用单位净值会低估收益；无累计净值时回退单位净值。产品详情接口
-`getSAProductDetailInfo` 的参数必须走 query string（`?saaCod=D07&funCod=<code>`），
-放在 JSON body 会返回「参数校验失败」，风险等级/产品状态会一直为空。
+跳水，用单位净值会低估收益；无累计净值时回退单位净值。年化采用**简单年化**
+`区间收益率 × 365 ÷ 天数`：用 App 快照反推验证，近1月 MAE 0.005pp（89/91 偏差 ≤0.1pp），
+复利年化 MAE 0.021pp，故与招行 App 口径对齐。基准日为最新净值日往前回看、按实际天数，
+不要改成「今天往前推」（实测 MAE 会放大到 0.41pp）。今年新成立的产品没有年初净值，
+「今年以来」回退为「成立以来」。官方 `zprf1mn/zprf6mn/zprfEst` 字段在公开接口中均为
+null（网页端同样显示 "-"），因此 6月/今年以来/成立以来只能按上述口径计算。
+产品详情接口 `getSAProductDetailInfo` 的参数必须走 query string
+（`?saaCod=D07&funCod=<code>`），放在 JSON body 会返回「参数校验失败」，
+风险等级/产品状态会一直为空。
 
 **成立以来口径：** 个别产品官方接口只暴露最近一段净值（显式 `startDate` 复查仍无更早数据），
 其「成立以来」实际是「自最早可得净值以来」，例如 `GD040241` 首条净值比募集开始日晚 603 天。

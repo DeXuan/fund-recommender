@@ -31,15 +31,26 @@ import { useTheme } from '../contexts/ThemeContext';
 
 const { Title, Text } = Typography;
 
-const APP_VERSION = '1.4.5';
+const APP_VERSION = '1.4.6';
 const APP_BUILD = '20261206';
 
 const changelog = [
   {
-    version: 'v1.4.5',
+    version: 'v1.4.6',
     date: '2026-12-06',
     tag: 'latest' as const,
     color: 'blue',
+    items: [
+      '年化口径校准：由复利改为简单年化（区间收益率 × 365 ÷ 天数），与招行 App 一致',
+      '近1月 MAE 由 0.021pp 降至 0.005pp（89/91 偏差 ≤0.1pp），113354A 修正为 5.92%',
+      '今年以来年化：2026 年新成立产品回退成立以来，覆盖 18 → 95/96',
+      '页面新增计算说明脚注：年化公式、区间不足显示 "-"、1月/3月优先用 App 值',
+    ],
+  },
+  {
+    version: 'v1.4.5',
+    date: '2026-12-06',
+    color: 'default',
     items: [
       '重新校验 147 只理财产品年化：51 只滞后产品全量补抓，净值全部在 7 天内',
       '分红产品收益修正：区间收益率改用累计净值计算，不再低估',
