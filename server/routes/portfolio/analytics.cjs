@@ -244,14 +244,23 @@ router.get('/daily-detail', async (req, res) => {
     const pool = getPool();
     const { date } = req.query;
     if (!date) return res.status(400).json({ error: '缺少 date 参数' });
-
-    const targetDate = date;
+    const targetDate = String(date);
+    if (!/^\d{4}-\d{2}-\d{2}$/.test(targetDate)) {
+      return res.status(400).json({ error: 'date 参数格式应为 YYYY-MM-DD' });
+    }
+    // 统一日期键为本地 YYYY-MM-DD 字符串：pg 的 DATE 返回 Date 对象，
+    // 若直接用作对象键会与请求参数的字符串键不一致，导致永远查不到净值。
+    const toLocalDate = (d) => {
+      if (!(d instanceof Date) || isNaN(d.getTime())) return String(d).slice(0, 10);
+      return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+    };
     const prevDateResult = await pool.query(
-      'SELECT MAX(nav_date) as prev_date FROM fund_nav WHERE nav_date < $1',
+      'SELECT MAX(nav_date) as prev_date FROM fund_nav WHERE nav_date < $1::date',
       [targetDate]
     );
-    const prevDate = prevDateResult.rows[0]?.prev_date;
-    if (!prevDate) return res.json({ date: targetDate, funds: [], total_pnl: 0 });
+    const prevDateRaw = prevDateResult.rows[0]?.prev_date;
+    if (!prevDateRaw) return res.json({ date: targetDate, prev_date: null, funds: [], total_pnl: 0 });
+    const prevDate = toLocalDate(prevDateRaw);
 
     const holdingsResult = await pool.query(
       `SELECT fund_code, fund_name, shares, cost_price, buy_date
@@ -265,7 +274,7 @@ router.get('/daily-detail', async (req, res) => {
     const fundCodes = [...new Set(holdingsResult.rows.map(r => r.fund_code))];
     const navResult = await pool.query(
       `SELECT fund_code, nav, nav_date FROM fund_nav
-       WHERE fund_code = ANY($1) AND nav_date IN ($2, $3)
+       WHERE fund_code = ANY($1) AND nav_date IN ($2::date, $3::date)
        ORDER BY fund_code, nav_date`,
       [fundCodes, prevDate, targetDate]
     );
@@ -273,7 +282,7 @@ router.get('/daily-detail', async (req, res) => {
     const navMap = {};
     for (const r of navResult.rows) {
       if (!navMap[r.fund_code]) navMap[r.fund_code] = {};
-      navMap[r.fund_code][r.nav_date] = parseFloat(r.nav);
+      navMap[r.fund_code][toLocalDate(r.nav_date)] = parseFloat(r.nav);
     }
 
     const grouped = {};
